@@ -6,7 +6,10 @@ import {
   ChevronUp,
   Coins,
   Droplet,
+  Lock,
   ShoppingBag,
+  Sparkles,
+  Unlock,
   Wrench,
   X,
   Leaf,
@@ -93,11 +96,24 @@ export const TasHud: React.FC<TasHudProps> = ({
     return () => clearTimeout(t);
   }, [confirmSellId]);
 
+  const jars = useGameStore((s) => s.jars);
   const inventory = useGameStore((s) => s.inventory);
   const storedFish = useGameStore((s) => s.storedFish);
   const tankUpgrades = useGameStore((s) => s.tankUpgrades);
   const collectionLog = useGameStore((s) => s.collectionLog);
   const sellStoredFish = useGameStore((s) => s.sellStoredFish);
+  const toggleFishLock = useGameStore((s) => s.toggleFishLock);
+  const careAllJars = useGameStore((s) => s.careAllJars);
+
+  const now = Date.now();
+  const needsCareCount = jars.filter(
+    (j) =>
+      j.fish &&
+      !j.fish.isEggPending &&
+      !(j.fish.hatchesAt && j.fish.hatchesAt > now) &&
+      !j.fish.isListed &&
+      (j.water < 75 || j.hunger < 75)
+  ).length;
 
   const isSameTool = (a: EquippedTool, b: EquippedTool): boolean => {
     if (!a || !b) return false;
@@ -184,6 +200,15 @@ export const TasHud: React.FC<TasHudProps> = ({
               <X size={13} />
             </button>
           )}
+          <button
+            className={`care-all-btn ${needsCareCount > 0 ? 'has-need' : ''}`}
+            title="Rawat Semua: ganti air toples keruh (<75%) & beri Pelet ikan lapar (<75%)"
+            onClick={() => careAllJars()}
+          >
+            <Sparkles size={12} />
+            <span className="hide-mobile">Rawat</span>
+            {needsCareCount > 0 && <span className="care-all-badge">{needsCareCount}</span>}
+          </button>
           <button
             className="btn-ico sm tas-shop-btn"
             title="Beli Pakan & Alat"
@@ -401,9 +426,27 @@ export const TasHud: React.FC<TasHudProps> = ({
                       onClick={() => toggleTool({ type: 'fish', fishId: f.id })}
                       title={`${f.name} (${RARITY_LABELS[f.rarity]} • ${isEgg ? 'Telur' : STAGE_LABELS[f.stage]}) — geser atau tap toples kosong`}
                     >
+                      {!isEgg && (
+                        <button
+                          className={`fish-lock-mini ${f.locked ? 'locked' : ''}`}
+                          title={f.locked ? 'Buka kunci ikan' : 'Kunci ikan favorit'}
+                          aria-label={f.locked ? 'Buka kunci ikan' : 'Kunci ikan'}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (confirmSellId === f.id) setConfirmSellId(null);
+                            toggleFishLock({ fishId: f.id });
+                          }}
+                        >
+                          {f.locked ? <Lock size={9} /> : <Unlock size={9} />}
+                        </button>
+                      )}
                       <FishThumb fish={f} isEgg={isEgg} size={32} />
                       <span className="hotbar-label">{f.name}</span>
-                      {confirmSellId === f.id ? (
+                      {f.locked ? (
+                        <span className="fish-locked-tag">
+                          <Lock size={9} /> Kunci
+                        </span>
+                      ) : confirmSellId === f.id ? (
                         <div className="fish-sell-confirm-row">
                           <button
                             className="fish-sell-mini"

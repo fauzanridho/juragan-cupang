@@ -120,6 +120,8 @@ interface GameStore extends GameStateData {
   triggerFlare: (jarId: string) => boolean;
   sellFish: (jarId: string) => boolean;
   sellStoredFish: (fishId: string) => boolean;
+  toggleFishLock: (target: { jarId?: string; fishId?: string }) => boolean;
+  careAllJars: () => { watered: number; fed: number };
   storeFish: (jarId: string) => boolean;
   placeFishFromStorage: (fishId: string, targetJarId?: string) => boolean;
   buyUpgrade: (upgrade: keyof TankUpgrades) => boolean;
@@ -141,6 +143,7 @@ interface GameStore extends GameStateData {
   setRackTheme: (theme: RackThemeId) => boolean;
   submitContestFish: (jarId: string) => ContestSubmission | null;
   receiveLiveMarketFish: (fish: Fish, pricePearls: number) => boolean;
+  claimMarketPayoutPearls: (netPearls: number, count: number, taxPearls: number) => void;
   removeJarFishForLiveListing: (jarId: string) => Fish | null;
   returnFishToStorage: (fish: Fish) => void;
   upgradeShopLevel: () => boolean;
@@ -699,12 +702,23 @@ export const useGameStore = create<GameStore>((set, get) => ({
   applyGlobalEvent: (cfg) => {
     const now = Date.now();
     const shouldOverrideWeather = cfg.weatherStartedBy === 'admin' && cfg.weatherEndsAt > now;
-    set((s) => ({
-      globalEvent: cfg,
-      activeWeather: shouldOverrideWeather
-        ? { type: cfg.weatherType, endsAt: cfg.weatherEndsAt, startedBy: 'admin' }
-        : s.activeWeather,
-    }));
+    set((s) => {
+      let nextWeather = s.activeWeather;
+      if (shouldOverrideWeather) {
+        nextWeather = { type: cfg.weatherType, endsAt: cfg.weatherEndsAt, startedBy: 'admin' };
+      } else if (s.activeWeather.startedBy === 'admin') {
+        // Admin baru saja mereset/menghentikan cuaca event -> kembalikan ke cuaca normal
+        nextWeather = {
+          type: cfg.weatherType || 'sunny',
+          endsAt: now + WEATHER_DURATION_MS,
+          startedBy: 'auto',
+        };
+      }
+      return {
+        globalEvent: cfg,
+        activeWeather: nextWeather,
+      };
+    });
   },
 
   getSerializableState: () => extractData(get()),
@@ -719,6 +733,25 @@ export const useGameStore = create<GameStore>((set, get) => ({
       (saved.collectionLog?.length ?? 0) > 1 ||
       saved.coins !== 50;
     const today = getTodayDateKey();
+    const shopLvl: ShopLevel = saved.shopLevel === 2 || saved.shopLevel === 3 ? saved.shopLevel : 1;
+    const collectionCount = (saved.collectionLog ?? []).length;
+    const elapsedSec = Math.min(8 * 3600, Math.max(0, (now - (saved.lastSavedAt || now)) / 1000));
+    let totalOfflineAdded = 0;
+
+    const hydratedJars = saved.jars.map((jar) => {
+      if (!jar.fish) return { ...jar, lastTickAt: now };
+      const rate = getFishIncomePerSec(jar, jar.fish, saved.tankUpgrades, collectionCount, now, 'sunny', 1, shopLvl);
+      const cap = getJarBubbleCap(jar, jar.fish, saved.tankUpgrades, collectionCount, now, 'sunny', 1, shopLvl);
+      const nextBank = Math.min(cap, jar.bubbleBank + rate * elapsedSec * 0.5);
+      totalOfflineAdded += Math.max(0, nextBank - jar.bubbleBank);
+      return { ...jar, bubbleBank: nextBank, lastTickAt: now };
+    });
+
+    const cloudOfflineSummary =
+      elapsedSec >= 60 && Math.floor(totalOfflineAdded) >= 5
+        ? { awaySec: Math.floor(elapsedSec), coinsAdded: Math.floor(totalOfflineAdded) }
+        : null;
+
     const nextData: GameStateData = {
       ...saved,
       inventory: {
@@ -746,7 +779,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
         saved.equipRestockAt && saved.equipRestockAt > now && saved.equipStockRemaining
           ? { ...createFreshEquipStock(), ...saved.equipStockRemaining }
           : createFreshEquipStock(),
-      shopLevel: saved.shopLevel === 2 || saved.shopLevel === 3 ? saved.shopLevel : 1,
+      shopLevel: shopLvl,
       assistant: saved.assistant ?? { autoHarvestUntil: 0, autoWaterUntil: 0 },
       claimedAchievements: saved.claimedAchievements ?? [],
       equippedTitle: saved.equippedTitle ?? null,
@@ -755,11 +788,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
       visitedTodayDate: saved.visitedTodayDate === today ? saved.visitedTodayDate : today,
       visitedTodayIds: saved.visitedTodayDate === today ? (saved.visitedTodayIds ?? []) : [],
       lastSavedAt: now,
-      jars: saved.jars.map((j) => ({ ...j, lastTickAt: now })),
+      jars: hydratedJars,
     };
     set({
       ...nextData,
-      offlineSummary: null,
+      offlineSummary: cloudOfflineSummary,
     });
     saveLocalSave(nextData);
   },
@@ -1088,7 +1121,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       nextCollector = null;
     } else if (!nextCollector && now >= nextCollectorAt) {
       const adultJars = updatedJars.filter(
-        (j) => j.fish && j.fish.stage === 'adult' && !j.fish.isListed && !j.fish.isEggPending
+        (j) => j.fish && j.fish.stage === 'adult' && !j.fish.isListed && !j.fish.locked && !j.fish.isEggPending
       );
       const colName = COLLECTOR_NAMES[Math.floor(Math.random() * COLLECTOR_NAMES.length)];
       if (adultJars.length >= 2 && Math.random() < 0.45) {
@@ -1391,6 +1424,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const state = get();
     const jar = state.jars.find((j) => j.id === jarId);
     if (!jar?.fish || jar.fish.isListed) return false;
+    if (jar.fish.locked) {
+      get().showToast(`${jar.fish.name} sedang dikunci! Buka kunci dulu untuk menjual.`, 'warn');
+      return false;
+    }
     const { coins, pearls } = getFishSellValue(jar.fish);
     const bank = Math.floor(jar.bubbleBank);
 
@@ -1415,6 +1452,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const state = get();
     const fish = state.storedFish.find((f) => f.id === fishId);
     if (!fish) return false;
+    if (fish.locked) {
+      get().showToast(`${fish.name} sedang dikunci! Buka kunci dulu untuk menjual.`, 'warn');
+      return false;
+    }
     const { coins, pearls } = getFishSellValue(fish);
     playCoinHarvest();
     set({
@@ -1428,6 +1469,140 @@ export const useGameStore = create<GameStore>((set, get) => ({
     );
     persist(get());
     return true;
+  },
+
+  toggleFishLock: ({ jarId, fishId }) => {
+    const state = get();
+    if (jarId) {
+      const jar = state.jars.find((j) => j.id === jarId);
+      if (!jar?.fish) return false;
+      const nextLocked = !jar.fish.locked;
+      playBubblePop();
+      set({
+        jars: state.jars.map((j) =>
+          j.id === jarId && j.fish ? { ...j, fish: { ...j.fish, locked: nextLocked } } : j
+        ),
+      });
+      get().showToast(
+        nextLocked ? `${jar.fish.name} dikunci (aman dari jual & pasar).` : `Kunci ${jar.fish.name} dibuka.`,
+        'info'
+      );
+      persist(get());
+      return true;
+    }
+    if (fishId) {
+      const fish = state.storedFish.find((f) => f.id === fishId);
+      if (!fish) return false;
+      const nextLocked = !fish.locked;
+      playBubblePop();
+      set({
+        storedFish: state.storedFish.map((f) =>
+          f.id === fishId ? { ...f, locked: nextLocked } : f
+        ),
+      });
+      get().showToast(
+        nextLocked ? `${fish.name} dikunci (aman dari jual).` : `Kunci ${fish.name} dibuka.`,
+        'info'
+      );
+      persist(get());
+      return true;
+    }
+    return false;
+  },
+
+  careAllJars: () => {
+    const state = get();
+    const now = Date.now();
+    let remCoins = state.coins;
+    let remPellets = state.inventory.pellet;
+    let watered = 0;
+    let fed = 0;
+    let skippedWaterCoins = false;
+    let skippedFeedPellets = false;
+
+    const isActiveFishJar = (j: Jar) =>
+      Boolean(j.fish && !j.fish.isEggPending && !(j.fish.hatchesAt && j.fish.hatchesAt > now) && !j.fish.isListed);
+
+    const waterQueue = state.jars
+      .filter((j) => isActiveFishJar(j) && j.water < 75)
+      .sort((a, b) => a.water - b.water)
+      .map((j) => j.id);
+    const waterSet = new Set<string>();
+    for (const jid of waterQueue) {
+      if (remCoins >= CARE_COSTS.waterChange) {
+        remCoins -= CARE_COSTS.waterChange;
+        waterSet.add(jid);
+        watered += 1;
+      } else {
+        skippedWaterCoins = true;
+      }
+    }
+
+    const feedQueue = state.jars
+      .filter((j) => isActiveFishJar(j) && j.hunger < 75)
+      .sort((a, b) => a.hunger - b.hunger)
+      .map((j) => j.id);
+    const feedSet = new Set<string>();
+    for (const jid of feedQueue) {
+      if (remPellets >= 1) {
+        remPellets -= 1;
+        feedSet.add(jid);
+        fed += 1;
+      } else {
+        skippedFeedPellets = true;
+      }
+    }
+
+    if (watered === 0 && fed === 0) {
+      if (skippedWaterCoins || skippedFeedPellets) {
+        get().showToast(
+          skippedFeedPellets && skippedWaterCoins
+            ? 'Koin & stok Pelet tidak cukup untuk merawat toples.'
+            : skippedFeedPellets
+              ? 'Stok Pelet di Tas habis! Beli dulu di Toko Alat.'
+              : 'Koin tidak cukup untuk ganti air toples.',
+          'warn'
+        );
+      } else {
+        get().showToast('Semua toples sudah bersih & ikan kenyang!', 'info');
+      }
+      return { watered: 0, fed: 0 };
+    }
+
+    const nextJars = state.jars.map((j) => {
+      let next = j;
+      if (waterSet.has(j.id)) {
+        triggerJarRipple(j.id);
+        next = { ...next, water: 100 };
+      }
+      if (feedSet.has(j.id)) {
+        triggerJarPellets(j.id, 5);
+        next = { ...next, hunger: Math.min(100, next.hunger + 40) };
+      }
+      return next;
+    });
+
+    let nextOrders = state.dailyOrders;
+    if (watered > 0) nextOrders = advanceOrders(nextOrders, 'water', watered);
+    if (fed > 0) nextOrders = advanceOrders(nextOrders, 'feed', fed);
+
+    if (watered > 0) playWaterSplash();
+    else playFeedPlop();
+
+    set({
+      coins: remCoins,
+      inventory: { ...state.inventory, pellet: remPellets },
+      dailyOrders: nextOrders,
+      jars: nextJars,
+    });
+
+    const parts: string[] = [];
+    if (watered > 0) parts.push(`${watered} toples diganti air`);
+    if (fed > 0) parts.push(`${fed} ikan diberi Pelet`);
+    const warnSuffix = skippedFeedPellets ? ' (Pelet habis)' : skippedWaterCoins ? ' (Koin kurang)' : '';
+    get().showToast(`Rawat Semua: ${parts.join(' & ')}!${warnSuffix}`, 'success');
+    persist(get());
+    return { watered, fed };
   },
 
   storeFish: (jarId) => {
@@ -1867,6 +2042,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const state = get();
     const jar = state.jars.find((j) => j.id === jarId);
     if (!jar?.fish || jar.fish.isListed) return false;
+    if (jar.fish.locked) {
+      get().showToast(`${jar.fish.name} sedang dikunci! Buka kunci dulu sebelum masuk Pasar.`, 'warn');
+      return false;
+    }
     const band = getMarketPriceBand(jar.fish);
     if (pricePearls < band.min || pricePearls > band.max) {
       get().showToast(`Harga harus di rentang ${band.min}–${band.max} Mutiara.`, 'warn');
@@ -2299,10 +2478,22 @@ export const useGameStore = create<GameStore>((set, get) => ({
     return true;
   },
 
+  claimMarketPayoutPearls: (netPearls, count, taxPearls) => {
+    if (netPearls <= 0 || count <= 0) return;
+    const state = get();
+    playCoinHarvest();
+    set({ pearls: state.pearls + netPearls });
+    get().showToast(
+      `${count} ikan laku di Pasar Live! +${formatCompactId(netPearls)} Mutiara (pajak ${taxPearls} hangus).`,
+      'success'
+    );
+    persist(get());
+  },
+
   removeJarFishForLiveListing: (jarId) => {
     const state = get();
     const jar = state.jars.find((j) => j.id === jarId);
-    if (!jar?.fish || jar.fish.isListed) return null;
+    if (!jar?.fish || jar.fish.isListed || jar.fish.locked) return null;
     const fish = jar.fish;
     const bank = Math.floor(jar.bubbleBank);
     set({

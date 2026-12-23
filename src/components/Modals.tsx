@@ -46,6 +46,7 @@ import {
 import { getMarketPriceBand } from '../engine/economy';
 import {
   cancelLiveMarketListing,
+  claimLiveMarketPayouts,
   createLiveMarketListing,
   fetchLiveMarketListings,
   purchaseLiveMarketListing,
@@ -764,6 +765,7 @@ export const MarketModal: React.FC<ModalProps> = ({ onClose }) => {
   const buyMarketListing = useGameStore((s) => s.buyMarketListing);
   const cancelMarketListing = useGameStore((s) => s.cancelMarketListing);
   const receiveLiveMarketFish = useGameStore((s) => s.receiveLiveMarketFish);
+  const claimMarketPayoutPearls = useGameStore((s) => s.claimMarketPayoutPearls);
   const removeJarFishForLiveListing = useGameStore((s) => s.removeJarFishForLiveListing);
   const returnFishToStorage = useGameStore((s) => s.returnFishToStorage);
   const showToast = useGameStore((s) => s.showToast);
@@ -776,15 +778,26 @@ export const MarketModal: React.FC<ModalProps> = ({ onClose }) => {
   const [busy, setBusy] = useState(false);
 
   const sellableJars = jars.filter(
-    (j) => j.fish && !j.fish.isListed && !j.fish.isEggPending && !(j.fish.hatchesAt && j.fish.hatchesAt > Date.now())
+    (j) =>
+      j.fish &&
+      !j.fish.isListed &&
+      !j.fish.locked &&
+      !j.fish.isEggPending &&
+      !(j.fish.hatchesAt && j.fish.hatchesAt > Date.now())
   );
 
   const loadLive = useCallback(async () => {
     setLoadingLive(true);
     const rows = await fetchLiveMarketListings();
     setLiveItems(rows);
+    if (session?.mode === 'supabase') {
+      const payout = await claimLiveMarketPayouts();
+      if (payout.ok && payout.netPearls > 0) {
+        claimMarketPayoutPearls(payout.netPearls, payout.count, payout.taxPearls);
+      }
+    }
     setLoadingLive(false);
-  }, []);
+  }, [session?.mode, claimMarketPayoutPearls]);
 
   useEffect(() => {
     if (tab === 'live') loadLive();

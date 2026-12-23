@@ -20,6 +20,7 @@ import { WelcomeScreen } from './components/WelcomeScreen';
 import {
   getNextSlotCost,
   MAX_SLOTS,
+  MUTATION_LABELS,
   RARITY_BG,
   RARITY_BORDER,
   RARITY_COLORS,
@@ -27,6 +28,7 @@ import {
 } from './data/catalog';
 import { getFishIncomePerSec, getJarBubbleCap } from './engine/economy';
 import {
+  claimLiveMarketPayouts,
   fetchGlobalEventConfig,
   getCurrentSession,
   loadCloudSave,
@@ -90,6 +92,7 @@ export function App() {
   const setSession = useGameStore((s) => s.setSession);
   const applyGlobalEvent = useGameStore((s) => s.applyGlobalEvent);
   const hydrateFromCloud = useGameStore((s) => s.hydrateFromCloud);
+  const claimMarketPayoutPearls = useGameStore((s) => s.claimMarketPayoutPearls);
   const completeTutorial = useGameStore((s) => s.completeTutorial);
   const getSerializableState = useGameStore((s) => s.getSerializableState);
   const feedJar = useGameStore((s) => s.feedJar);
@@ -138,6 +141,10 @@ export function App() {
           if (mounted && cloud) {
             hydrateFromCloud(cloud);
           }
+          const payout = await claimLiveMarketPayouts();
+          if (mounted && payout.ok && payout.netPearls > 0) {
+            claimMarketPayoutPearls(payout.netPearls, payout.count, payout.taxPearls);
+          }
         }
         if (mounted) {
           setSession(sess);
@@ -160,7 +167,7 @@ export function App() {
       mounted = false;
       unsub();
     };
-  }, [setSession, applyGlobalEvent, hydrateFromCloud]);
+  }, [setSession, applyGlobalEvent, hydrateFromCloud, claimMarketPayoutPearls]);
 
   // Periodic Cloud Save sync every 30s + segera saat tab ditutup/disembunyikan
   useEffect(() => {
@@ -434,6 +441,7 @@ export function App() {
                 <>
                   <span className="rarity-dot" style={{ background: RARITY_COLORS[fish.rarity] }} />
                   {fish.name}
+                  {fish.locked && <Lock size={10} color="#9c590c" style={{ flexShrink: 0 }} />}
                 </>
               ) : (
                 <span style={{ color: 'var(--ink-soft)' }}>Slot #{jar.slotIndex + 1}</span>
@@ -442,7 +450,7 @@ export function App() {
             <span style={{ color: rate > 0 ? 'var(--jade)' : 'var(--ink-soft)', fontWeight: 800 }}>
               {isEgg
                 ? fish?.hatchesAt
-                  ? `${Math.ceil((fish.hatchesAt - now) / 1000)}d`
+                  ? `${Math.ceil((fish.hatchesAt - now) / 1000)}s`
                   : 'Telur'
                 : fish
                 ? `+${formatRateId(rate)}/s`
@@ -466,7 +474,9 @@ export function App() {
                   {jar.hasLed && <span className="chip amber">LED</span>}
                   {isKetapang && <span className="chip amber">1.5x</span>}
                   {isFlaring && <span className="chip cyan">Flare</span>}
-                  {fish.mutation !== 'normal' && <span className="chip purple">{fish.mutation}</span>}
+                  {fish.mutation !== 'normal' && (
+                    <span className="chip purple">{MUTATION_LABELS[fish.mutation]}</span>
+                  )}
                   {fish.isListed && <span className="chip rose">Pasar</span>}
                 </div>
               )}
@@ -576,14 +586,14 @@ export function App() {
                 <>
                   Tawarkan <b>Telur {RARITY_LABELS[travelingCollector.guaranteedRarity!]}</b> spesial seharga{' '}
                   <b>{formatCompactId(travelingCollector.costCoins ?? 0)} Koin</b> (
-                  {Math.max(1, Math.ceil((travelingCollector.expiresAt - now) / 1000))}d).
+                  {Math.max(1, Math.ceil((travelingCollector.expiresAt - now) / 1000))}s).
                 </>
               ) : (
                 <>
                   Mau beli <b>{travelingCollector.fishName}</b> seharga{' '}
                   <b>{formatCompactId(travelingCollector.offerCoins ?? 0)} Koin</b> &{' '}
                   <b>+{formatCompactId(travelingCollector.offerPearls ?? 0)} Mutiara</b> (
-                  {Math.max(1, Math.ceil((travelingCollector.expiresAt - now) / 1000))}d)!
+                  {Math.max(1, Math.ceil((travelingCollector.expiresAt - now) / 1000))}s)!
                 </>
               )}
             </span>

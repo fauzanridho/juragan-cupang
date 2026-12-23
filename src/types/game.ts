@@ -57,6 +57,7 @@ export interface Fish {
   breedCount: number; // max 3 (anti-banjir pasar)
   inMuseum: boolean; // legacy compat
   isListed: boolean;
+  locked?: boolean; // kunci ikan favorit agar tidak sengaja terjual
   isEggPending?: boolean; // telur disimpan di Tas (timer menetas dijeda)
   hatchesAt?: number; // jika sedang mengeram di toples
   createdAt: number;

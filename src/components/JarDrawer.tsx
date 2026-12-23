@@ -34,6 +34,8 @@ import {
   Lightbulb,
   Pencil,
   Share2,
+  Lock,
+  Unlock,
 } from 'lucide-react';
 
 function fmtTime(ms: number): string {
@@ -56,6 +58,7 @@ export const JarDrawer: React.FC<JarDrawerProps> = ({ onOpenFishShop }) => {
   const shopLevel = useGameStore((s) => s.shopLevel ?? 1);
   const selectJar = useGameStore((s) => s.selectJar);
   const sellFish = useGameStore((s) => s.sellFish);
+  const toggleFishLock = useGameStore((s) => s.toggleFishLock);
   const storeFish = useGameStore((s) => s.storeFish);
   const listFishOnMarket = useGameStore((s) => s.listFishOnMarket);
   const harvestJar = useGameStore((s) => s.harvestJar);
@@ -181,7 +184,7 @@ export const JarDrawer: React.FC<JarDrawerProps> = ({ onOpenFishShop }) => {
             {fish ? (
               isEgg ? (
                 <div className="drawer-submeta">
-                  Menetas dalam <b>{Math.ceil(((fish.hatchesAt ?? now) - now) / 1000)}d</b>
+                  Menetas dalam <b>{Math.ceil(((fish.hatchesAt ?? now) - now) / 1000)}s</b>
                 </div>
               ) : (
                 <div className="drawer-submeta">
@@ -306,13 +309,25 @@ export const JarDrawer: React.FC<JarDrawerProps> = ({ onOpenFishShop }) => {
               </button>
               {!isEgg && (
                 <>
+                  <button
+                    className={`act-btn lock-btn ${fish.locked ? 'locked' : ''}`}
+                    title={fish.locked ? 'Ikan terkunci — klik untuk buka kunci' : 'Kunci ikan favorit agar tidak sengaja terjual'}
+                    aria-label={fish.locked ? 'Buka Kunci Ikan' : 'Kunci Ikan'}
+                    onClick={() => {
+                      setConfirmSell(false);
+                      setShowMarketInput(false);
+                      toggleFishLock({ jarId: jar.id });
+                    }}
+                  >
+                    {fish.locked ? <Lock size={14} /> : <Unlock size={14} />}
+                  </button>
                   {confirmSell ? (
                     <div className="sell-confirm-group">
                       <button
                         className="act-btn danger"
                         title="Konfirmasi jual ikan sekarang"
                         aria-label="Konfirmasi Jual"
-                        disabled={fish.isListed}
+                        disabled={fish.isListed || fish.locked}
                         onClick={() => {
                           setConfirmSell(false);
                           sellFish(jar.id);
@@ -334,9 +349,13 @@ export const JarDrawer: React.FC<JarDrawerProps> = ({ onOpenFishShop }) => {
                   ) : (
                     <button
                       className="act-btn danger"
-                      title={`Jual ikan (${sellVal?.coins.toLocaleString('id-ID')}${sellVal?.pearls ? ` + ${sellVal.pearls} Mutiara` : ''})`}
+                      title={
+                        fish.locked
+                          ? 'Ikan terkunci — buka kunci dulu untuk menjual'
+                          : `Jual ikan (${sellVal?.coins.toLocaleString('id-ID')}${sellVal?.pearls ? ` + ${sellVal.pearls} Mutiara` : ''})`
+                      }
                       aria-label="Jual"
-                      disabled={fish.isListed}
+                      disabled={fish.isListed || fish.locked}
                       onClick={() => setConfirmSell(true)}
                     >
                       <Coins size={13} />
@@ -352,8 +371,9 @@ export const JarDrawer: React.FC<JarDrawerProps> = ({ onOpenFishShop }) => {
                   {band && !fish.isListed && (
                     <button
                       className={`act-btn ${showMarketInput ? 'primary' : ''}`}
-                      title="Pasang ke Pasar Trade"
+                      title={fish.locked ? 'Buka kunci dulu sebelum pasang ke Pasar' : 'Pasang ke Pasar Trade'}
                       aria-label="Pasang ke Pasar"
+                      disabled={fish.locked}
                       onClick={() => setShowMarketInput((v) => !v)}
                     >
                       <Tag size={14} />

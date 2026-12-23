@@ -166,20 +166,28 @@ export async function saveCloudSave(
   if (error) return { ok: false, error: error.message };
 
   // Sinkronkan statistik publik ke profiles untuk Leaderboard Global & Kunjungan
+  const baseProfilePatch = {
+    coins: Math.max(0, Math.floor(state.coins)),
+    pearls: Math.max(0, Math.floor(state.pearls)),
+    unlocked_slots: state.unlockedSlots,
+    updated_at: nowIso,
+  };
   supabase
     .from('profiles')
     .update({
-      coins: Math.max(0, Math.floor(state.coins)),
-      pearls: Math.max(0, Math.floor(state.pearls)),
-      unlocked_slots: state.unlockedSlots,
+      ...baseProfilePatch,
       collection_count: state.collectionLog?.length ?? 1,
       trophies: state.trophies ?? 0,
       title: state.equippedTitle ?? null,
       shop_level: state.shopLevel ?? 1,
-      updated_at: nowIso,
     })
     .eq('id', userId)
-    .then(() => {});
+    .then(({ error: profErr }) => {
+      if (profErr) {
+        // Fallback ke kolom dasar jika migrasi Beta 1.1/1.2 belum lengkap
+        supabase?.from('profiles').update(baseProfilePatch).eq('id', userId).then(() => {});
+      }
+    });
 
   return { ok: true };
 }
@@ -365,10 +373,15 @@ export async function likePlayerShop(
   const { data, error } = await supabase.rpc('like_player_shop', {
     target_user_id: targetUserId,
   });
-  if (error || !data) return { ok: false, error: error?.message || 'Gagal memberi like.' };
-  const res = data as { ok: boolean; likes_count?: number; error?: string };
-  if (!res.ok) return { ok: false, error: res.error || 'Gagal memberi like.' };
-  return { ok: true, likesCount: res.likes_count };
+  if (error || data === null || data === undefined) {
+    return { ok: false, error: error?.message || 'Gagal memberi like.' };
+  }
+  if (typeof data === 'number') {
+    return { ok: true, likesCount: data };
+  }
+  const res = data as { ok?: boolean; likes_count?: number; error?: string };
+  if (res.ok === false) return { ok: false, error: res.error || 'Gagal memberi like.' };
+  return { ok: true, likesCount: typeof res.likes_count === 'number' ? res.likes_count : undefined };
 }
 
 // === Beta 1.1: Kontes Cupang Mingguan ===
@@ -483,5 +496,37 @@ export async function purchaseLiveMarketListing(
     fish: res.fish_json,
     pricePearls: res.price_pearls,
     sellerName: res.seller_name,
+  };
+}
+
+export async function claimLiveMarketPayouts(): Promise<{
+  ok: boolean;
+  count: number;
+  netPearls: number;
+  taxPearls: number;
+  error?: string;
+}> {
+  if (!isSupabaseConfigured || !supabase) {
+    return { ok: false, count: 0, netPearls: 0, taxPearls: 0, error: 'Cloud tidak aktif.' };
+  }
+  const { data, error } = await supabase.rpc('claim_live_market_payouts');
+  if (error || !data) {
+    return { ok: false, count: 0, netPearls: 0, taxPearls: 0, error: error?.message };
+  }
+  const res = data as {
+    ok?: boolean;
+    count?: number;
+    net_pearls?: number;
+    tax_pearls?: number;
+    error?: string;
+  };
+  if (!res.ok) {
+    return { ok: false, count: 0, netPearls: 0, taxPearls: 0, error: res.error };
+  }
+  return {
+    ok: true,
+    count: Number(res.count) || 0,
+    netPearls: Number(res.net_pearls) || 0,
+    taxPearls: Number(res.tax_pearls) || 0,
   };
 }

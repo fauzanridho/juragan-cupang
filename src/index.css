@@ -3965,3 +3965,84 @@ button:disabled {
     grid-template-columns: 1fr;
   }
 }
+
+/* === Beta 1.3: Lock Ikan & Rawat Semua === */
+.act-btn.lock-btn.locked {
+  background: #fde68a;
+  color: #78350f;
+  border-color: var(--amber-lo);
+  box-shadow: 0 2px 0 var(--amber-lo);
+}
+
+.care-all-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 2px solid var(--border-ink);
+  background: var(--paper-warm);
+  color: var(--ink);
+  font-size: 0.72rem;
+  font-weight: 800;
+  box-shadow: 0 2px 0 var(--border-ink);
+  white-space: nowrap;
+}
+
+.care-all-btn.has-need {
+  background: #dcfce7;
+  border-color: var(--jade-lo);
+  color: #065f46;
+  box-shadow: 0 2px 0 var(--jade-lo);
+}
+
+.care-all-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--jade);
+  color: #fffaf0;
+  font-size: 0.62rem;
+  font-weight: 800;
+}
+
+.fish-lock-mini {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  border: 1.5px solid var(--border-ink);
+  background: rgba(251, 244, 228, 0.9);
+  color: var(--ink-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.fish-lock-mini.locked {
+  background: #fde68a;
+  border-color: var(--amber-lo);
+  color: #78350f;
+}
+
+.fish-locked-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 5px;
+  border-radius: 6px;
+  border: 1.5px solid var(--amber-lo);
+  background: #fde68a;
+  color: #78350f;
+  font-size: 0.58rem;
+  font-weight: 800;
+}
+
