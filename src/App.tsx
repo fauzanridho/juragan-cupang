@@ -13,6 +13,8 @@ import {
 } from './components/Modals';
 import { RackLayoutMode, SettingsModal } from './components/SettingsModal';
 import { EquippedTool, TasHud } from './components/TasHud';
+import { TutorialModal } from './components/TutorialModal';
+import { WelcomeScreen } from './components/WelcomeScreen';
 import {
   getNextSlotCost,
   MAX_SLOTS,
@@ -69,6 +71,7 @@ export function App() {
   const activeWeather = useGameStore((s) => s.activeWeather);
   const globalEvent = useGameStore((s) => s.globalEvent);
   const session = useGameStore((s) => s.session);
+  const tutorialCompleted = useGameStore((s) => s.tutorialCompleted);
   const offlineSummary = useGameStore((s) => s.offlineSummary);
   const selectedJarId = useGameStore((s) => s.selectedJarId);
   const toast = useGameStore((s) => s.toast);
@@ -80,6 +83,7 @@ export function App() {
   const setSession = useGameStore((s) => s.setSession);
   const applyGlobalEvent = useGameStore((s) => s.applyGlobalEvent);
   const hydrateFromCloud = useGameStore((s) => s.hydrateFromCloud);
+  const completeTutorial = useGameStore((s) => s.completeTutorial);
   const getSerializableState = useGameStore((s) => s.getSerializableState);
   const feedJar = useGameStore((s) => s.feedJar);
   const addKetapang = useGameStore((s) => s.addKetapang);
@@ -89,6 +93,8 @@ export function App() {
   const installJarEquip = useGameStore((s) => s.installJarEquip);
   const buyNextSlot = useGameStore((s) => s.buyNextSlot);
 
+  const [authChecked, setAuthChecked] = useState(false);
+  const [manualTutorial, setManualTutorial] = useState(false);
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
   const [layout, setLayout] = useState<RackLayoutMode>(loadSavedLayout);
   const [focusJarIdx, setFocusJarIdx] = useState(0);
@@ -113,16 +119,23 @@ export function App() {
   // Init Auth session + Global Event Config + Realtime listener
   useEffect(() => {
     let mounted = true;
-    getCurrentSession().then(async (sess) => {
-      if (!mounted) return;
-      setSession(sess);
-      if (sess && sess.mode === 'supabase') {
-        const cloud = await loadCloudSave(sess.id);
-        if (mounted && cloud && cloud.lastSavedAt > useGameStore.getState().lastSavedAt) {
-          hydrateFromCloud(cloud);
+    getCurrentSession()
+      .then(async (sess) => {
+        if (!mounted) return;
+        if (sess && sess.mode === 'supabase') {
+          const cloud = await loadCloudSave(sess.id);
+          if (mounted && cloud) {
+            hydrateFromCloud(cloud);
+          }
         }
-      }
-    });
+        if (mounted) {
+          setSession(sess);
+          setAuthChecked(true);
+        }
+      })
+      .catch(() => {
+        if (mounted) setAuthChecked(true);
+      });
 
     fetchGlobalEventConfig().then((cfg) => {
       if (mounted) applyGlobalEvent(cfg);
@@ -472,6 +485,36 @@ export function App() {
 
   const focusedJar = jars[focusJarIdx] ?? jars[0];
 
+  const handleFinishTutorial = () => {
+    if (!tutorialCompleted) {
+      completeTutorial();
+      if (session?.mode === 'supabase') {
+        saveCloudSave(session.id, getSerializableState());
+      }
+    }
+    setManualTutorial(false);
+  };
+
+  if (!authChecked) {
+    return (
+      <div className="welcome-shell">
+        <div className="welcome-splash">
+          <img src="/assets/mascot_betta.png" alt="Juragan Cupang" className="welcome-mascot" />
+          <div className="welcome-splash-title">Membuka Toko Juragan...</div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!session) {
+    return (
+      <>
+        <WelcomeScreen />
+        {toast && <div className={`toast ${toast.type}`}>{toast.text}</div>}
+      </>
+    );
+  }
+
   return (
     <div className="app-shell">
       <HudBar onOpenModal={setActiveModal} />
@@ -648,6 +691,7 @@ export function App() {
         <SettingsModal
           layout={layout}
           onChangeLayout={handleChangeLayout}
+          onOpenTutorial={() => setManualTutorial(true)}
           onClose={() => setActiveModal(null)}
         />
       )}
@@ -658,6 +702,10 @@ export function App() {
         />
       )}
       {activeModal === 'admin' && <AdminModal onClose={() => setActiveModal(null)} />}
+
+      {(!tutorialCompleted || manualTutorial) && (
+        <TutorialModal username={session.username} onFinish={handleFinishTutorial} />
+      )}
 
       {toast && <div className={`toast ${toast.type}`}>{toast.text}</div>}
     </div>

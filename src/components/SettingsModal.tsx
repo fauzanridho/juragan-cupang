@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  BookOpen,
   ChevronDownSquare,
   Columns,
   GalleryHorizontal,
@@ -24,6 +25,7 @@ export type RackLayoutMode = 'shelf' | 'carousel' | 'compact' | 'dropdown';
 interface SettingsModalProps {
   layout: RackLayoutMode;
   onChangeLayout: (mode: RackLayoutMode) => void;
+  onOpenTutorial?: () => void;
   onClose: () => void;
 }
 
@@ -62,6 +64,7 @@ const LAYOUT_OPTIONS: {
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   layout,
   onChangeLayout,
+  onOpenTutorial,
   onClose,
 }) => {
   const resetGame = useGameStore((s) => s.resetGame);
@@ -136,6 +139,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           />
           <span className="volume-val">{muted ? '0%' : `${volume}%`}</span>
         </div>
+
+        {onOpenTutorial && (
+          <>
+            <div className="section-label">Panduan Bermain</div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+              <span className="mini-muted">Ingin membaca ulang cara main Juragan Cupang?</span>
+              <button
+                className="btn compact emerald"
+                onClick={() => {
+                  onClose();
+                  onOpenTutorial();
+                }}
+              >
+                <BookOpen size={13} /> Lihat Panduan
+              </button>
+            </div>
+          </>
+        )}
 
         <div className="section-label">Data Permainan</div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>

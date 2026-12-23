@@ -239,3 +239,32 @@ export function subscribeGlobalEventConfig(
     supabase?.removeChannel(channel);
   };
 }
+
+export interface AdminPlayerRow {
+  id: string;
+  username: string;
+  role: 'player' | 'admin';
+  updated_at: string;
+}
+
+export async function fetchAdminPlayers(): Promise<{
+  players: AdminPlayerRow[];
+  totalCount: number;
+}> {
+  if (!isSupabaseConfigured || !supabase) {
+    return { players: [], totalCount: 0 };
+  }
+  const { data, count, error } = await supabase
+    .from('profiles')
+    .select('id, username, role, updated_at', { count: 'exact' })
+    .order('updated_at', { ascending: false })
+    .limit(12);
+
+  if (error || !data) {
+    return { players: [], totalCount: 0 };
+  }
+  return {
+    players: data as AdminPlayerRow[],
+    totalCount: count ?? data.length,
+  };
+}

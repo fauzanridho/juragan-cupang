@@ -134,5 +134,6 @@ export interface GameStateData {
   museum: MuseumEntry[]; // Legacy compat untuk save lama
   marketListings: MarketListing[];
   activeWeather: ActiveWeather;
+  tutorialCompleted?: boolean;
   lastSavedAt: number;
 }

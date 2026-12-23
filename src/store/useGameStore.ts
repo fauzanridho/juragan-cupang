@@ -73,6 +73,8 @@ interface GameStore extends GameStateData {
   buyEventShopItem: (itemId: string) => boolean;
   getSerializableState: () => GameStateData;
   hydrateFromCloud: (saved: GameStateData) => void;
+  completeTutorial: () => void;
+  initNewPlayerState: () => void;
   selectJar: (jarId: string | null) => void;
   showToast: (text: string, type?: 'info' | 'success' | 'warn') => void;
   clearToast: () => void;
@@ -290,6 +292,7 @@ function createInitialData(): GameStateData {
       endsAt: now + WEATHER_DURATION_MS,
       startedBy: 'auto',
     },
+    tutorialCompleted: false,
     lastSavedAt: now,
   };
 }
@@ -372,6 +375,12 @@ function hydrateInitialState(): { data: GameStateData; offlineSummary: OfflineSu
       museum: [],
       jars,
       activeWeather,
+      tutorialCompleted:
+        saved.tutorialCompleted === true ||
+        saved.unlockedSlots > 2 ||
+        storedFish.length > 0 ||
+        (saved.collectionLog?.length ?? 0) > 1 ||
+        saved.coins !== 50,
       lastSavedAt: now,
     },
     offlineSummary,
@@ -395,6 +404,7 @@ function extractData(state: GameStore): GameStateData {
     museum: state.museum,
     marketListings: state.marketListings,
     activeWeather: state.activeWeather,
+    tutorialCompleted: state.tutorialCompleted ?? false,
     lastSavedAt: Date.now(),
   };
 }
@@ -430,13 +440,35 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   hydrateFromCloud: (saved) => {
     const now = Date.now();
-    set({
+    // Jika save lama sudah punya progres bermain, anggap tutorial sudah selesai
+    const hasPlayedBefore =
+      saved.tutorialCompleted === true ||
+      saved.unlockedSlots > 2 ||
+      (saved.storedFish?.length ?? 0) > 0 ||
+      (saved.collectionLog?.length ?? 0) > 1 ||
+      saved.coins !== 50;
+    const nextData: GameStateData = {
       ...saved,
+      tutorialCompleted: hasPlayedBefore,
       lastSavedAt: now,
       jars: saved.jars.map((j) => ({ ...j, lastTickAt: now })),
+    };
+    set({
+      ...nextData,
       offlineSummary: null,
     });
-    saveLocalSave({ ...saved, lastSavedAt: now });
+    saveLocalSave(nextData);
+  },
+
+  completeTutorial: () => {
+    set({ tutorialCompleted: true });
+    persist(get());
+  },
+
+  initNewPlayerState: () => {
+    const fresh = createInitialData();
+    set({ ...fresh, selectedJarId: null, offlineSummary: null });
+    saveLocalSave(fresh);
   },
 
   buyEventShopItem: (itemId) => {
