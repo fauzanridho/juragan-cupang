@@ -1,0 +1,363 @@
+import React, { useEffect, useState } from 'react';
+import {
+  MAX_BREED_COUNT,
+  MUTATION_LABELS,
+  PATTERN_LABELS,
+  RARITY_BG,
+  RARITY_BORDER,
+  RARITY_COLORS,
+  RARITY_LABELS,
+  STAGE_LABELS,
+  TAIL_LABELS,
+} from '../data/catalog';
+import {
+  getFishIncomePerSec,
+  getFishSellValue,
+  getMarketPriceBand,
+} from '../engine/economy';
+import { useGameStore } from '../store/useGameStore';
+import {
+  X,
+  Droplet,
+  Tag,
+  Egg,
+  Coins,
+  Sparkles,
+  Check,
+  Archive,
+  Utensils,
+  Wind,
+  Lightbulb,
+  Pencil,
+} from 'lucide-react';
+
+function fmtTime(ms: number): string {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+interface JarDrawerProps {
+  onOpenFishShop: () => void;
+}
+
+/** HUD Status Toples (terpisah dari Tas/Item — khusus info status ikan, rename, & aksi ikan) */
+export const JarDrawer: React.FC<JarDrawerProps> = ({ onOpenFishShop }) => {
+  const selectedJarId = useGameStore((s) => s.selectedJarId);
+  const jars = useGameStore((s) => s.jars);
+  const tankUpgrades = useGameStore((s) => s.tankUpgrades);
+  const collectionCount = useGameStore((s) => s.collectionLog.length);
+  const activeWeather = useGameStore((s) => s.activeWeather);
+  const globalEvent = useGameStore((s) => s.globalEvent);
+  const selectJar = useGameStore((s) => s.selectJar);
+  const sellFish = useGameStore((s) => s.sellFish);
+  const storeFish = useGameStore((s) => s.storeFish);
+  const listFishOnMarket = useGameStore((s) => s.listFishOnMarket);
+  const harvestJar = useGameStore((s) => s.harvestJar);
+  const removeJarEquip = useGameStore((s) => s.removeJarEquip);
+  const renameFish = useGameStore((s) => s.renameFish);
+
+  const jar = jars.find((j) => j.id === selectedJarId);
+  const [listPrice, setListPrice] = useState<string>('');
+  const [showMarketInput, setShowMarketInput] = useState(false);
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState('');
+  const [confirmSell, setConfirmSell] = useState(false);
+
+  useEffect(() => {
+    setEditingName(false);
+    setShowMarketInput(false);
+    setConfirmSell(false);
+  }, [selectedJarId]);
+
+  useEffect(() => {
+    if (!confirmSell) return;
+    const t = setTimeout(() => setConfirmSell(false), 3500);
+    return () => clearTimeout(t);
+  }, [confirmSell]);
+
+  if (!jar) return null;
+
+  const fish = jar.fish;
+  const now = Date.now();
+  const isEgg = Boolean(fish?.isEggPending || (fish?.hatchesAt && fish.hatchesAt > now));
+  const isKetapangActive = now < jar.ketapangUntil;
+  const isFlareActive = now < jar.flareUntil;
+  const rate = getFishIncomePerSec(
+    jar,
+    fish,
+    tankUpgrades,
+    collectionCount,
+    now,
+    activeWeather.type,
+    globalEvent.eventActive ? globalEvent.eventIncomeMult : 1
+  );
+  const sellVal = fish ? getFishSellValue(fish) : null;
+  const band = fish ? getMarketPriceBand(fish) : null;
+
+  const commitRename = () => {
+    if (nameDraft.trim()) {
+      renameFish(jar.id, nameDraft);
+    }
+    setEditingName(false);
+  };
+
+  return (
+    <section
+      className="status-hud"
+      style={fish && !isEgg ? { borderColor: RARITY_BORDER[fish.rarity] } : undefined}
+      aria-label="Status Toples"
+    >
+      <div className="status-hud-main">
+        <div className="drawer-title-group">
+          {fish ? (
+            <span
+              className="rarity-slot sm"
+              style={{
+                background: RARITY_BG[fish.rarity],
+                borderColor: RARITY_BORDER[fish.rarity],
+              }}
+            >
+              {isEgg ? (
+                <img src="/assets/icon_egg.png" alt="Telur" style={{ width: 20, height: 20, objectFit: 'contain' }} />
+              ) : (
+                <span
+                  style={{
+                    width: 15,
+                    height: 15,
+                    borderRadius: '50%',
+                    background: `radial-gradient(circle at 35% 35%, ${fish.accentColor}, ${fish.primaryColor})`,
+                    border: '1.5px solid #3c281b',
+                  }}
+                />
+              )}
+            </span>
+          ) : (
+            <span className="rarity-slot sm" style={{ background: 'var(--paper-warm)' }}>
+              <span style={{ fontSize: '0.72rem', fontWeight: 800 }}>#{jar.slotIndex + 1}</span>
+            </span>
+          )}
+
+          <div>
+            <div className="drawer-name-line">
+              {fish && editingName ? (
+                <span className="rename-inline">
+                  <input
+                    className="number-input rename-input"
+                    value={nameDraft}
+                    maxLength={18}
+                    autoFocus
+                    onChange={(e) => setNameDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') commitRename();
+                      if (e.key === 'Escape') setEditingName(false);
+                    }}
+                  />
+                  <button className="btn-ico xs emerald" title="Simpan nama" onClick={commitRename}>
+                    <Check size={12} />
+                  </button>
+                </span>
+              ) : (
+                <>
+                  <span>{fish ? fish.name : `Toples #${jar.slotIndex + 1} Kosong`}</span>
+                  {fish && !isEgg && (
+                    <button
+                      className="rename-btn"
+                      title="Ganti nama ikan"
+                      aria-label="Ganti nama ikan"
+                      onClick={() => {
+                        setNameDraft(fish.name);
+                        setEditingName(true);
+                      }}
+                    >
+                      <Pencil size={11} />
+                    </button>
+                  )}
+                </>
+              )}
+              {fish && (
+                <span className="rarity-pill" style={{ background: RARITY_COLORS[fish.rarity] }}>
+                  {RARITY_LABELS[fish.rarity]}
+                </span>
+              )}
+              {fish && !isEgg && <span className="drawer-rate">+{rate.toFixed(1)}/d</span>}
+            </div>
+            {fish ? (
+              isEgg ? (
+                <div className="drawer-submeta">
+                  Menetas dalam <b>{Math.ceil(((fish.hatchesAt ?? now) - now) / 1000)}d</b>
+                </div>
+              ) : (
+                <div className="drawer-submeta">
+                  {STAGE_LABELS[fish.stage]} {Math.floor(fish.growthProgress)}% • {TAIL_LABELS[fish.tail]} • {PATTERN_LABELS[fish.pattern]}
+                  {fish.mutation !== 'normal' ? ` • ${MUTATION_LABELS[fish.mutation]}` : ''} • G{fish.generation} • ♥{fish.breedCount}/{MAX_BREED_COUNT}
+                </div>
+              )
+            ) : (
+              <div className="drawer-submeta">Geser atau pilih ikan dari Tas di bawah.</div>
+            )}
+          </div>
+        </div>
+
+        {/* Status bars, active buffs & per-jar equipment (tetap tampil walau toples kosong) */}
+        {((fish && !isEgg) || jar.hasFilter || jar.hasLed) && (
+          <div className="status-meters">
+            {fish && !isEgg && (
+              <>
+                <div className="meter-pill" title={`Kualitas Air: ${Math.round(jar.water)}%`}>
+                  <Droplet size={12} color="#235789" />
+                  <div className="meter-track">
+                    <span style={{ width: `${jar.water}%`, background: '#235789' }} />
+                  </div>
+                  <span>{Math.round(jar.water)}%</span>
+                </div>
+                <div className="meter-pill" title={`Kenyang: ${Math.round(jar.hunger)}%`}>
+                  <Utensils size={12} color="#b45309" />
+                  <div className="meter-track">
+                    <span style={{ width: `${jar.hunger}%`, background: '#d98218' }} />
+                  </div>
+                  <span>{Math.round(jar.hunger)}%</span>
+                </div>
+                {isKetapangActive && (
+                  <span className="chip amber">Ketapang {fmtTime(jar.ketapangUntil - now)}</span>
+                )}
+                {isFlareActive && (
+                  <span className="chip cyan">Flare {fmtTime(jar.flareUntil - now)}</span>
+                )}
+              </>
+            )}
+            {jar.hasFilter && (
+              <button
+                className="chip cyan equip-chip-btn"
+                title="Klik untuk lepas Filter kembali ke Tas"
+                onClick={() => removeJarEquip(jar.id, 'filter')}
+              >
+                <Wind size={11} /> Filter ×
+              </button>
+            )}
+            {jar.hasLed && (
+              <button
+                className="chip amber equip-chip-btn"
+                title="Klik untuk lepas Lampu LED kembali ke Tas"
+                onClick={() => removeJarEquip(jar.id, 'ledLight')}
+              >
+                <Lightbulb size={11} /> LED ×
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Fish-only actions */}
+        <div className="action-strip">
+          {!fish ? (
+            <button className="act-btn primary" title="Toko Telur & Ikan" onClick={onOpenFishShop}>
+              <Egg size={15} />
+            </button>
+          ) : (
+            <>
+              {!isEgg && Math.floor(jar.bubbleBank) > 0 && (
+                <button
+                  className="act-btn amber"
+                  title="Panen Koin"
+                  onClick={() => harvestJar(jar.id)}
+                >
+                  <Coins size={14} />
+                  <span>+{Math.floor(jar.bubbleBank)}</span>
+                </button>
+              )}
+              <button
+                className="act-btn emerald"
+                title="Simpan ke Tas"
+                aria-label="Simpan ke Tas"
+                disabled={fish.isListed}
+                onClick={() => storeFish(jar.id)}
+              >
+                <Archive size={15} />
+              </button>
+              {!isEgg && (
+                <>
+                  <button
+                    className="act-btn danger"
+                    title={
+                      confirmSell
+                        ? 'Klik sekali lagi untuk konfirmasi jual'
+                        : `Jual ikan (${sellVal?.coins}${sellVal?.pearls ? ` + ${sellVal.pearls} Mutiara` : ''})`
+                    }
+                    aria-label="Jual"
+                    disabled={fish.isListed}
+                    onClick={() => {
+                      if (!confirmSell) {
+                        setConfirmSell(true);
+                      } else {
+                        setConfirmSell(false);
+                        sellFish(jar.id);
+                      }
+                    }}
+                  >
+                    {confirmSell ? (
+                      <span>Yakin?</span>
+                    ) : (
+                      <>
+                        <Coins size={13} />
+                        <span>{sellVal?.coins}</span>
+                        {sellVal?.pearls ? (
+                          <>
+                            <Sparkles size={11} />
+                            <span>{sellVal.pearls}</span>
+                          </>
+                        ) : null}
+                      </>
+                    )}
+                  </button>
+                  {band && !fish.isListed && (
+                    <button
+                      className={`act-btn ${showMarketInput ? 'primary' : ''}`}
+                      title="Pasang ke Pasar Trade"
+                      aria-label="Pasang ke Pasar"
+                      onClick={() => setShowMarketInput((v) => !v)}
+                    >
+                      <Tag size={14} />
+                    </button>
+                  )}
+                </>
+              )}
+            </>
+          )}
+          <button className="btn-ico sm" title="Tutup" aria-label="Tutup" onClick={() => selectJar(null)}>
+            <X size={14} />
+          </button>
+        </div>
+      </div>
+
+      {showMarketInput && fish && !isEgg && band && !fish.isListed && (
+        <div className="status-market-bar">
+          <Tag size={13} color="#235789" />
+          <span className="mini-muted">
+            {band.min}–{band.max} <Sparkles size={11} style={{ verticalAlign: 'middle' }} /> (10%)
+          </span>
+          <input
+            className="number-input compact-input"
+            type="number"
+            min={band.min}
+            max={band.max}
+            placeholder={String(band.fair)}
+            value={listPrice}
+            onChange={(e) => setListPrice(e.target.value)}
+          />
+          <button
+            className="btn-ico sm primary"
+            title="Konfirmasi Listing"
+            onClick={() => {
+              const val = Number(listPrice || band.fair);
+              if (listFishOnMarket(jar.id, val)) {
+                setListPrice('');
+                setShowMarketInput(false);
+              }
+            }}
+          >
+            <Check size={14} />
+          </button>
+        </div>
+      )}
+    </section>
+  );
+};
