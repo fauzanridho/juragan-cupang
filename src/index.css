@@ -2967,4 +2967,292 @@ button:disabled {
   .streak-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  /* === Mobile UI Polish (Native Handcrafted Feel) === */
+  .hide-mobile,
+  .tas-shop-btn,
+  .hud-top-row .beta-stamp {
+    display: none !important;
+  }
+
+  .app-shell {
+    padding: 8px 9px 192px;
+  }
+
+  /* 1. Top HUD Bar: single-line title + balanced 4-pill stat bar */
+  .hud-bar {
+    gap: 7px;
+    padding: 8px 10px;
+    border-radius: 14px;
+    border-width: 2.5px;
+    top: 6px;
+    box-shadow: 0 4px 0 var(--wood-mid), 0 8px 18px rgba(43, 30, 22, 0.22);
+  }
+
+  .hud-top-row {
+    gap: 6px;
+  }
+
+  .brand {
+    gap: 7px;
+    min-width: 0;
+  }
+
+  .brand-logo {
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+  }
+
+  .brand h1 {
+    font-size: 1rem;
+    white-space: nowrap;
+    letter-spacing: -0.2px;
+  }
+
+  .mobile-mute {
+    gap: 4px !important;
+    flex-shrink: 0;
+  }
+
+  .mobile-mute .btn-ico.sm {
+    width: 29px;
+    height: 29px;
+    min-width: 29px;
+    border-radius: 8px;
+  }
+
+  .currency-group {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 5px;
+    justify-content: stretch;
+  }
+
+  .currency-group .pill {
+    flex: 1 1 0;
+    justify-content: center;
+    padding: 4px 5px;
+    font-size: 0.71rem;
+    gap: 3px;
+    border-radius: 9px;
+    white-space: nowrap;
+    min-width: 0;
+  }
+
+  .currency-group .pill.weather-pill {
+    flex: 1.45 1 0;
+  }
+
+  .weather-time {
+    font-size: 0.63rem;
+  }
+
+  /* 2. Status HUD: non-sticky on mobile so jars stay visible */
+  .status-hud {
+    position: static;
+    margin-top: 9px;
+    padding: 9px 10px;
+    border-width: 2.5px;
+    border-radius: 14px;
+  }
+
+  /* 3. Rack & Compact Grid: framed rack, non-colliding wood ledges, tidy cards */
+  .rack-section {
+    margin-top: 10px;
+  }
+
+  .compact-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 10px;
+    padding: 10px 8px 12px;
+    border-radius: 16px;
+    background: rgba(77, 44, 20, 0.14);
+    border: 2px solid rgba(60, 40, 27, 0.24);
+    box-shadow: inset 0 2px 10px rgba(43, 30, 22, 0.14);
+    align-items: start;
+  }
+
+  .compact-grid .wood-shelf {
+    width: 96%;
+    height: 11px;
+    margin-top: -8px;
+    border-width: 2px;
+    box-shadow: 0 5px 10px rgba(43, 30, 22, 0.28);
+  }
+
+  .jar-plaque {
+    width: 96%;
+    margin-top: 5px;
+    padding: 5px 7px 6px;
+    border-radius: 9px;
+  }
+
+  .jar-meta {
+    font-size: 0.71rem;
+  }
+
+  .mini-bar {
+    height: 5px;
+  }
+
+  .harvest-chip {
+    font-size: 0.66rem;
+    padding: 2px 7px;
+  }
+
+  .locked-card.mini {
+    height: 164px;
+    border-radius: 14px;
+    background: rgba(251, 244, 228, 0.82);
+  }
+
+  /* 4. Tas Dock: sleeker single-row header & compact hotbar */
+  .tas-hud {
+    bottom: calc(63px + env(safe-area-inset-bottom));
+    left: 8px;
+    right: 8px;
+    padding: 7px 9px;
+    border-radius: 14px;
+    border-width: 2.5px;
+    box-shadow: 0 4px 0 var(--wood-mid), 0 10px 22px rgba(43, 30, 22, 0.26);
+  }
+
+  .tas-hud-header {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .tas-hud-tabs {
+    flex-wrap: nowrap;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .tas-title {
+    margin-right: 1px;
+  }
+
+  .tas-tab {
+    padding: 4px 8px;
+    font-size: 0.7rem;
+    white-space: nowrap;
+  }
+
+  .equipped-pill {
+    padding: 3px 7px;
+    font-size: 0.66rem;
+    max-width: 112px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tas-hud-body {
+    margin-top: 7px;
+    padding-top: 7px;
+  }
+
+  .hotbar-strip {
+    gap: 6px;
+    padding-bottom: 1px;
+  }
+
+  .hotbar-slot {
+    width: 60px;
+    min-width: 60px;
+    height: 60px;
+    padding: 5px 3px;
+    border-radius: 10px;
+    border-width: 2px;
+  }
+
+  .hotbar-img {
+    width: 26px;
+    height: 26px;
+  }
+
+  .hotbar-ico {
+    width: 25px;
+    height: 25px;
+  }
+
+  .hotbar-label {
+    font-size: 0.62rem;
+    max-width: 54px;
+  }
+
+  .hotbar-qty {
+    font-size: 0.56rem;
+    padding: 0 3px;
+  }
+
+  .fish-slot {
+    width: 68px;
+    min-width: 68px;
+    height: 66px;
+  }
+
+  /* 5. Bottom Navigation Bar: crisp tactile mobile game bar */
+  .mobile-bottom-nav {
+    gap: 5px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    border-top-width: 2.5px;
+    box-shadow: 0 -4px 16px rgba(43, 30, 22, 0.22);
+  }
+
+  .mob-btn {
+    min-height: 46px;
+    padding: 5px 2px;
+    border-radius: 11px;
+    font-size: 0.63rem;
+    gap: 2px;
+  }
+
+  /* 6. Bottom-sheet Modals & Horizontal Tabs */
+  .modal {
+    position: relative;
+    max-height: 84vh;
+    border-radius: 20px 20px 0 0;
+    border-bottom: none;
+    padding: 18px 13px calc(20px + env(safe-area-inset-bottom));
+  }
+
+  .modal::before {
+    content: '';
+    display: block;
+    width: 38px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(60, 40, 27, 0.24);
+    margin: -6px auto 10px;
+  }
+
+  .modal-header h2 {
+    font-size: 1.08rem;
+  }
+
+  .tab-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 3px;
+    scrollbar-width: none;
+  }
+
+  .tab-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tab-btn {
+    white-space: nowrap;
+    flex-shrink: 0;
+    padding: 6px 10px;
+    font-size: 0.75rem;
+  }
+
+  .toast {
+    bottom: calc(152px + env(safe-area-inset-bottom));
+    font-size: 0.78rem;
+    padding: 8px 12px;
+  }
 }

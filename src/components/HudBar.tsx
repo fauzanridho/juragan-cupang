@@ -228,7 +228,11 @@ export const HudBar: React.FC<HudBarProps> = ({ onOpenModal }) => {
       <nav className="mobile-bottom-nav" aria-label="Menu utama">
         <button className="mob-btn amber" disabled={totalPending <= 0} onClick={harvestAll}>
           <Droplets size={17} />
-          <span>{totalPending > 0 ? `+${totalPending}` : 'Panen'}</span>
+          <span>
+            {totalPending > 0
+              ? `+${totalPending >= 10000 ? `${(totalPending / 1000).toFixed(1)}rb` : totalPending.toLocaleString('id-ID')}`
+              : 'Panen'}
+          </span>
         </button>
         <button className="mob-btn primary" onClick={() => onOpenModal('fishShop')}>
           <Egg size={17} />

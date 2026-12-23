@@ -133,7 +133,7 @@ export const TasHud: React.FC<TasHudProps> = ({
       <div className="tas-hud-header">
         <div className="tas-hud-tabs">
           <span className="tas-title">
-            <Backpack size={15} color="#1e6b52" /> Tas
+            <Backpack size={15} color="#1e6b52" /> <span className="hide-mobile">Tas</span>
           </span>
           <button
             className={`tas-tab ${tab === 'tools' ? 'active' : ''}`}
@@ -142,7 +142,7 @@ export const TasHud: React.FC<TasHudProps> = ({
               setCollapsed(false);
             }}
           >
-            Pakan & Alat
+            <span className="hide-mobile">Pakan &amp;&nbsp;</span>Alat
           </button>
           <button
             className={`tas-tab ${tab === 'fish' ? 'active' : ''}`}
@@ -160,7 +160,8 @@ export const TasHud: React.FC<TasHudProps> = ({
               setCollapsed(false);
             }}
           >
-            <BookOpen size={12} /> {collectionLog.length} (+{collectionLog.length * 3}%)
+            <BookOpen size={12} /> {collectionLog.length}
+            <span className="hide-mobile">&nbsp;(+{collectionLog.length * 3}%)</span>
           </button>
         </div>
 
@@ -183,7 +184,7 @@ export const TasHud: React.FC<TasHudProps> = ({
             </button>
           )}
           <button
-            className="btn-ico sm"
+            className="btn-ico sm tas-shop-btn"
             title="Beli Pakan & Alat"
             aria-label="Toko Alat"
             onClick={onOpenEquipShop}
