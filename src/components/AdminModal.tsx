@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Ban,
+  Check,
   CloudRain,
   Coins,
   Egg,
@@ -28,6 +29,8 @@ import {
   MAX_SLOTS,
   MUTATION_LABELS,
   RACK_THEMES,
+  RARITY_BG,
+  RARITY_BORDER,
   RARITY_LABELS,
   SHOP_LEVELS,
   WEATHER_CATALOG,
@@ -53,13 +56,22 @@ interface AdminModalProps {
   onClose: () => void;
 }
 
-type AdminTab = 'weather' | 'event' | 'shop' | 'state' | 'players';
+type AdminTab = 'event' | 'shop' | 'state' | 'players';
 
 const WEATHER_OPTIONS: { type: WeatherType; icon: React.ReactNode }[] = [
-  { type: 'sunny', icon: <Sun size={15} /> },
-  { type: 'rain', icon: <CloudRain size={15} /> },
-  { type: 'full_moon', icon: <Moon size={15} /> },
-  { type: 'golden_hour', icon: <Flame size={15} /> },
+  { type: 'sunny', icon: <Sun size={16} /> },
+  { type: 'rain', icon: <CloudRain size={16} /> },
+  { type: 'full_moon', icon: <Moon size={16} /> },
+  { type: 'golden_hour', icon: <Flame size={16} /> },
+];
+
+const MULT_OPTIONS = [1, 1.5, 2, 3, 5, 10];
+const DURATION_OPTIONS = [
+  { min: 5, label: '5m' },
+  { min: 15, label: '15m' },
+  { min: 30, label: '30m' },
+  { min: 60, label: '1 Jam' },
+  { min: 120, label: '2 Jam' },
 ];
 
 function formatRemain(endsAt: number): string {
@@ -104,7 +116,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
   const getSerializableState = useGameStore((s) => s.getSerializableState);
   const showToast = useGameStore((s) => s.showToast);
 
-  const [tab, setTab] = useState<AdminTab>('weather');
+  const [tab, setTab] = useState<AdminTab>('event');
   const [weatherType, setWeatherType] = useState<WeatherType>(activeWeather.type);
   const [durationMin, setDurationMin] = useState(15);
 
@@ -119,7 +131,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
   const [eggMutation, setEggMutation] = useState<MutationType>('normal');
   const [saving, setSaving] = useState(false);
 
-  // State controls draft
+  // Draft untuk Tab Akun & State
   const [draftCoins, setDraftCoins] = useState(Math.floor(coins));
   const [draftPearls, setDraftPearls] = useState(Math.floor(pearls));
   const [draftSlots, setDraftSlots] = useState(unlockedSlots);
@@ -200,7 +212,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
     };
     const res = await updateGlobalEventConfig(nextCfg);
     if (!res.ok) {
-      showToast(`Gagal menyimpan perubahan: ${res.error}`, 'warn');
+      showToast(`Gagal menyimpan: ${res.error}`, 'warn');
     } else {
       applyGlobalEvent(nextCfg);
       setWeatherType(nextWeatherType);
@@ -213,7 +225,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
     setSaving(false);
   };
 
-  const applyPreset = (preset: 'rain_mut' | 'moon_2x' | 'golden_3x' | 'nusantara_5x' | 'cancel_event' | 'reset') => {
+  const applyPreset = (preset: 'rain_mut' | 'moon_2x' | 'golden_3x' | 'nusantara_5x') => {
     const now = Date.now();
     if (preset === 'rain_mut') {
       pushConfig(
@@ -235,7 +247,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
         'Bulan Purnama Spesial! Bonus Koin 2× & peluang mutasi meningkat.',
         2,
         eventShopItems,
-        'Preset Bulan Purnama 2× aktif selama 30 menit!'
+        'Preset Purnama 2× aktif!'
       );
     } else if (preset === 'golden_3x') {
       pushConfig(
@@ -246,9 +258,9 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
         'Golden Hour Flash Event! Panen koin 3× lebih cepat sekarang.',
         3,
         eventShopItems,
-        'Preset Golden Hour 3× aktif selama 15 menit!'
+        'Preset Golden Hour 3× aktif!'
       );
-    } else if (preset === 'nusantara_5x') {
+    } else {
       pushConfig(
         'full_moon',
         now + 30 * 60_000,
@@ -258,28 +270,6 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
         5,
         eventShopItems,
         'Festival Seri Nusantara 5× aktif!'
-      );
-    } else if (preset === 'cancel_event') {
-      pushConfig(
-        activeWeather.type,
-        activeWeather.endsAt,
-        activeWeather.startedBy ?? 'auto',
-        false,
-        eventBanner,
-        1,
-        eventShopItems,
-        'Event global dibatalkan! Bonus kembali ke normal (1×).'
-      );
-    } else {
-      pushConfig(
-        'sunny',
-        now + 5 * 60_000,
-        'auto',
-        false,
-        '',
-        1,
-        eventShopItems.map((i) => ({ ...i, active: false })),
-        'Semua Event, Banner, Telur Event & Cuaca direset ke normal.'
       );
     }
   };
@@ -294,11 +284,11 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
       eventBanner,
       eventIncomeMult,
       eventShopItems,
-      `Cuaca global diatur ke ${WEATHER_CATALOG[weatherType].label} (${durationMin} menit).`
+      `Cuaca diatur ke ${WEATHER_CATALOG[weatherType].label} (${durationMin}m).`
     );
   };
 
-  const handleSaveEventBanner = () => {
+  const handleSaveEvent = () => {
     pushConfig(
       activeWeather.type,
       activeWeather.endsAt,
@@ -309,7 +299,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
       eventShopItems,
       eventActive
         ? `Event global aktif (${eventIncomeMult}× Koin)!`
-        : 'Event global dinonaktifkan.'
+        : 'Pengaturan event disimpan (nonaktif).'
     );
   };
 
@@ -322,11 +312,11 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
       eventBanner,
       1,
       eventShopItems,
-      'Event global dihentikan (Cancel Event).'
+      'Event global dihentikan. Bonus kembali 1×.'
     );
   };
 
-  const handleResetEvent = () => {
+  const handleResetAllEvent = () => {
     const now = Date.now();
     pushConfig(
       'sunny',
@@ -336,7 +326,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
       '',
       1,
       eventShopItems,
-      'Event, Banner & Cuaca direset ke default.'
+      'Event, Banner & Cuaca dikembalikan ke normal.'
     );
   };
 
@@ -350,7 +340,6 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
       forcedMutation: eggMutation !== 'normal' ? eggMutation : undefined,
       active: true,
     };
-    const nextItems = [newItem, ...eventShopItems];
     pushConfig(
       activeWeather.type,
       activeWeather.endsAt,
@@ -358,7 +347,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
       eventActive,
       eventBanner,
       eventIncomeMult,
-      nextItems,
+      [newItem, ...eventShopItems],
       `"${newItem.label}" ditambahkan ke Toko Telur!`
     );
   };
@@ -376,12 +365,11 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
       eventBanner,
       eventIncomeMult,
       nextItems,
-      target?.active ? `"${target.label}" diaktifkan kembali.` : `"${target?.label}" dijeda sementara.`
+      target?.active ? `"${target.label}" diaktifkan.` : `"${target?.label}" dijeda.`
     );
   };
 
   const handleRemoveEventEgg = (id: string) => {
-    const nextItems = eventShopItems.filter((item) => item.id !== id);
     pushConfig(
       activeWeather.type,
       activeWeather.endsAt,
@@ -389,8 +377,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
       eventActive,
       eventBanner,
       eventIncomeMult,
-      nextItems,
-      'Telur event dihapus dari Toko.'
+      eventShopItems.filter((item) => item.id !== id),
+      'Telur event dihapus.'
     );
   };
 
@@ -404,7 +392,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
       eventBanner,
       eventIncomeMult,
       eventShopItems.map((i) => ({ ...i, active: false })),
-      'Semua Telur Event dijeda sementara.'
+      'Semua Telur Event dijeda.'
     );
   };
 
@@ -418,7 +406,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
       eventBanner,
       eventIncomeMult,
       [],
-      'Semua Telur Event dihapus dari Toko.'
+      'Semua Telur Event dihapus.'
     );
   };
 
@@ -434,21 +422,21 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
       rackTheme: draftTheme,
     });
     syncCloudNow();
-    showToast('State akun diperbarui & disinkronkan ke Cloud!', 'success');
+    showToast('Perubahan state akun disimpan & sinkron Cloud!', 'success');
   };
 
   const quickAdjustCoins = (delta: number) => {
     const next = Math.max(0, Math.floor(coins) + delta);
     adminPatchState({ coins: next });
     syncCloudNow();
-    showToast(`Koin diatur ke ${formatCompactId(next)}.`, 'success');
+    showToast(`Koin → ${formatCompactId(next)}.`, 'success');
   };
 
   const quickAdjustPearls = (delta: number) => {
     const next = Math.max(0, Math.floor(pearls) + delta);
     adminPatchState({ pearls: next });
     syncCloudNow();
-    showToast(`Mutiara diatur ke ${formatCompactId(next)}.`, 'success');
+    showToast(`Mutiara → ${formatCompactId(next)}.`, 'success');
   };
 
   const toggleAdminAssistant = (mode: 'harvest' | 'water' | 'off') => {
@@ -456,22 +444,23 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
     if (mode === 'off') {
       adminPatchState({ assistant: { autoHarvestUntil: 0, autoWaterUntil: 0 } });
       syncCloudNow();
-      showToast('Asisten Kang Ujang dinonaktifkan.', 'info');
+      showToast('Asisten Kang Ujang dimatikan.', 'info');
       return;
     }
-    const next = {
-      autoHarvestUntil:
-        mode === 'harvest'
-          ? Math.max(now, assistant.autoHarvestUntil) + 30 * 60_000
-          : assistant.autoHarvestUntil,
-      autoWaterUntil:
-        mode === 'water'
-          ? Math.max(now, assistant.autoWaterUntil) + 30 * 60_000
-          : assistant.autoWaterUntil,
-    };
-    adminPatchState({ assistant: next });
+    adminPatchState({
+      assistant: {
+        autoHarvestUntil:
+          mode === 'harvest'
+            ? Math.max(now, assistant.autoHarvestUntil) + 30 * 60_000
+            : assistant.autoHarvestUntil,
+        autoWaterUntil:
+          mode === 'water'
+            ? Math.max(now, assistant.autoWaterUntil) + 30 * 60_000
+            : assistant.autoWaterUntil,
+      },
+    });
     syncCloudNow();
-    showToast(`Kang Ujang ${mode === 'harvest' ? 'Auto-Panen' : 'Auto-Air'} +30m aktif!`, 'success');
+    showToast(`Kang Ujang ${mode === 'harvest' ? 'Auto-Panen' : 'Auto-Air'} aktif +30m!`, 'success');
   };
 
   const activeWeatherMeta = WEATHER_CATALOG[activeWeather.type];
@@ -480,591 +469,649 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
 
   return (
     <div className="overlay" onClick={onClose}>
-      <div className="modal admin-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <h2>
-            <Shield size={19} color="#6d28d9" /> Panel Pengelola
-          </h2>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span className={`chip ${globalEvent.eventActive ? 'purple' : ''}`}>
-              {globalEvent.eventActive ? `Event ${globalEvent.eventIncomeMult}×` : 'Standby'}
+      <div className="modal adm-shell" onClick={(e) => e.stopPropagation()}>
+        {/* Sticky Top Header */}
+        <div className="adm-head">
+          <div className="adm-head-title">
+            <span className="adm-shield-ico">
+              <Shield size={18} color="#fffaf0" />
             </span>
-            <button className="btn-ico" aria-label="Tutup" onClick={onClose}>
-              <X size={15} />
-            </button>
+            <div>
+              <h2>Dashboard Pengelola</h2>
+              <div className="adm-head-sub">
+                Kelola Event Global, Cuaca, Toko Event & State Akun
+              </div>
+            </div>
           </div>
-        </div>
-
-        {/* Live KPI Strip */}
-        <div className="admin-kpi-grid">
-          <div className="admin-kpi">
-            <span className="admin-kpi-label">Cuaca Aktif</span>
-            <span className="admin-kpi-val" style={{ color: activeWeatherMeta.color }}>
-              {activeWeatherMeta.label}
-            </span>
-            <span className="admin-kpi-sub">
-              Sisa {formatRemain(activeWeather.endsAt)} •{' '}
-              {activeWeather.startedBy === 'admin' ? 'Admin' : 'Auto'}
-            </span>
-          </div>
-          <div className="admin-kpi">
-            <span className="admin-kpi-label">Bonus Event</span>
-            <span className="admin-kpi-val">
-              {globalEvent.eventActive ? `${globalEvent.eventIncomeMult}× Koin` : 'Normal (1×)'}
-            </span>
-            <span className="admin-kpi-sub">
-              {globalEvent.eventActive ? 'Manual / Tanpa batas' : 'Tidak ada event'}
-            </span>
-          </div>
-          <div className="admin-kpi">
-            <span className="admin-kpi-label">Telur Event</span>
-            <span className="admin-kpi-val">
-              {activeEggCount} / {eventShopItems.length}
-            </span>
-            <span className="admin-kpi-sub">Aktif di Toko Ikan</span>
-          </div>
-          <div className="admin-kpi">
-            <span className="admin-kpi-label">Pemain</span>
-            <span className="admin-kpi-val">
-              {totalPlayers !== null ? formatCompactId(totalPlayers) : '...'}
-            </span>
-            <span className="admin-kpi-sub">Akun terdaftar</span>
-          </div>
-        </div>
-
-        {/* Navigation Tabs */}
-        <div className="tab-row">
-          <button
-            type="button"
-            className={`tab-btn ${tab === 'weather' ? 'active' : ''}`}
-            onClick={() => setTab('weather')}
-          >
-            <CloudRain size={13} /> Cuaca & Preset
+          <button className="btn-ico" aria-label="Tutup" onClick={onClose}>
+            <X size={15} />
           </button>
+        </div>
+
+        {/* Live Status Strip (Always visible + 1-click stop event) */}
+        <div className={`adm-status-strip ${globalEvent.eventActive ? 'live' : ''}`}>
+          <div className="adm-status-items">
+            <span className="adm-status-pill">
+              <span className={`adm-dot ${globalEvent.eventActive ? 'on' : ''}`} />
+              <b>{globalEvent.eventActive ? `Event ${globalEvent.eventIncomeMult}× Aktif` : 'Event Nonaktif'}</b>
+            </span>
+            <span className="adm-status-pill">
+              Cuaca: <b style={{ color: activeWeatherMeta.color }}>{activeWeatherMeta.label}</b> ({formatRemain(activeWeather.endsAt)})
+            </span>
+            <span className="adm-status-pill">
+              Telur Event: <b>{activeEggCount}</b>
+            </span>
+            <span className="adm-status-pill">
+              Pemain: <b>{totalPlayers !== null ? formatCompactId(totalPlayers) : '...'}</b>
+            </span>
+          </div>
+          {globalEvent.eventActive && (
+            <button
+              type="button"
+              className="btn compact danger"
+              disabled={saving}
+              onClick={handleCancelEvent}
+            >
+              <Ban size={13} /> Hentikan Event
+            </button>
+          )}
+        </div>
+
+        {/* Clean 4-Tab Navigation */}
+        <div className="adm-tabs">
           <button
             type="button"
-            className={`tab-btn ${tab === 'event' ? 'active' : ''}`}
+            className={`adm-tab ${tab === 'event' ? 'active' : ''}`}
             onClick={() => setTab('event')}
           >
-            <Megaphone size={13} /> Event & Banner
+            <Megaphone size={14} /> Event & Cuaca
           </button>
           <button
             type="button"
-            className={`tab-btn ${tab === 'shop' ? 'active' : ''}`}
+            className={`adm-tab ${tab === 'shop' ? 'active' : ''}`}
             onClick={() => setTab('shop')}
           >
-            <Egg size={13} /> Toko Event ({eventShopItems.length})
+            <Egg size={14} /> Toko Event
+            {activeEggCount > 0 && <span className="adm-tab-count">{activeEggCount}</span>}
           </button>
           <button
             type="button"
-            className={`tab-btn ${tab === 'state' ? 'active' : ''}`}
+            className={`adm-tab ${tab === 'state' ? 'active' : ''}`}
             onClick={() => setTab('state')}
           >
-            <Sliders size={13} /> Kontrol State
+            <Sliders size={14} /> Akun & State
           </button>
           <button
             type="button"
-            className={`tab-btn ${tab === 'players' ? 'active' : ''}`}
+            className={`adm-tab ${tab === 'players' ? 'active' : ''}`}
             onClick={() => setTab('players')}
           >
-            <Users size={13} /> Pemain
+            <Users size={14} /> Pemain
           </button>
         </div>
 
-        {/* TAB 1: CUACA & PRESET */}
-        {tab === 'weather' && (
-          <div className="admin-tab-body">
-            <div className="section-label" style={{ marginTop: 2 }}>
-              Preset Cepat 1-Klik
-            </div>
-            <div className="admin-presets-grid">
-              <button
-                type="button"
-                className="admin-preset-btn"
-                disabled={saving}
-                onClick={() => applyPreset('rain_mut')}
-              >
-                <span className="admin-preset-head">
-                  <CloudRain size={14} color="#2563eb" /> Hujan Mutasi
-                </span>
-                <span className="admin-preset-sub">15m • Peluang mutasi naik</span>
-              </button>
-              <button
-                type="button"
-                className="admin-preset-btn"
-                disabled={saving}
-                onClick={() => applyPreset('moon_2x')}
-              >
-                <span className="admin-preset-head">
-                  <Moon size={14} color="#7c3aed" /> Purnama 2×
-                </span>
-                <span className="admin-preset-sub">30m • Event Koin 2× + Banner</span>
-              </button>
-              <button
-                type="button"
-                className="admin-preset-btn"
-                disabled={saving}
-                onClick={() => applyPreset('golden_3x')}
-              >
-                <span className="admin-preset-head">
-                  <Zap size={14} color="#d97706" /> Golden 3×
-                </span>
-                <span className="admin-preset-sub">15m • Flash Event Koin 3×</span>
-              </button>
-              <button
-                type="button"
-                className="admin-preset-btn"
-                disabled={saving}
-                onClick={() => applyPreset('nusantara_5x')}
-              >
-                <span className="admin-preset-head">
-                  <Sparkles size={14} color="#9333ea" /> Festival Nusantara 5×
-                </span>
-                <span className="admin-preset-sub">30m • Purnama + Koin 5×</span>
-              </button>
-              <button
-                type="button"
-                className="admin-preset-btn reset"
-                disabled={saving || !globalEvent.eventActive}
-                onClick={() => applyPreset('cancel_event')}
-              >
-                <span className="admin-preset-head">
-                  <Ban size={14} color="#b8442a" /> Batalkan Event
-                </span>
-                <span className="admin-preset-sub">Matikan event aktif & multiplier 1×</span>
-              </button>
-              <button
-                type="button"
-                className="admin-preset-btn reset"
-                disabled={saving}
-                onClick={() => applyPreset('reset')}
-              >
-                <span className="admin-preset-head">
-                  <RotateCcw size={14} color="#b8442a" /> Reset Semua
-                </span>
-                <span className="admin-preset-sub">Cerah Auto • Hapus Banner & Jeda Telur</span>
-              </button>
-            </div>
-
-            <div className="section-label">Pengaturan Cuaca Kustom</div>
-            <div className="admin-card">
-              <div className="admin-weather-grid">
-                {WEATHER_OPTIONS.map((w) => {
-                  const meta = WEATHER_CATALOG[w.type];
-                  return (
-                    <button
-                      key={w.type}
-                      type="button"
-                      className={`layout-option ${weatherType === w.type ? 'active' : ''}`}
-                      onClick={() => setWeatherType(w.type)}
-                    >
-                      <span style={{ color: meta.color }}>{w.icon}</span>
-                      <span className="layout-option-title">{meta.label}</span>
-                      <span className="layout-option-desc">{meta.shortEffect}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="admin-row">
-                <select
-                  className="select-input"
-                  style={{ maxWidth: 170 }}
-                  value={durationMin}
-                  onChange={(e) => setDurationMin(Number(e.target.value))}
-                >
-                  <option value={2}>Durasi 2 menit</option>
-                  <option value={5}>Durasi 5 menit</option>
-                  <option value={15}>Durasi 15 menit</option>
-                  <option value={30}>Durasi 30 menit</option>
-                  <option value={60}>Durasi 60 menit</option>
-                  <option value={120}>Durasi 2 jam</option>
-                </select>
-                <button className="btn compact primary" disabled={saving} onClick={handleApplyWeather}>
-                  Terapkan Cuaca ke Semua Pemain
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 2: EVENT & BANNER */}
-        {tab === 'event' && (
-          <div className="admin-tab-body">
-            <div className="admin-card">
-              <div className="admin-row" style={{ justifyContent: 'space-between' }}>
-                <label className="demo-admin-check" style={{ margin: 0 }}>
-                  <input
-                    type="checkbox"
-                    checked={eventActive}
-                    onChange={(e) => setEventActive(e.target.checked)}
-                  />
-                  <span><b>Aktifkan Event Global</b></span>
-                </label>
-                <select
-                  className="select-input"
-                  style={{ maxWidth: 165 }}
-                  value={eventIncomeMult}
-                  onChange={(e) => setEventIncomeMult(Number(e.target.value))}
-                >
-                  <option value={1}>Koin 1× (Normal)</option>
-                  <option value={1.5}>Koin 1,5×</option>
-                  <option value={2}>Koin 2×</option>
-                  <option value={3}>Koin 3×</option>
-                  <option value={5}>Koin 5×</option>
-                  <option value={10}>Koin 10×</option>
-                </select>
-              </div>
-
-              <label className="welcome-field">
-                <span>Teks Pengumuman Banner</span>
-                <input
-                  className="select-input"
-                  type="text"
-                  placeholder="Contoh: Akhir Pekan Juragan! Semua toples bonus koin 2×."
-                  value={eventBanner}
-                  onChange={(e) => setEventBanner(e.target.value)}
-                />
-              </label>
-
-              <div className="mini-muted">
-                Event tanpa batas waktu akan terus aktif hingga kamu klik <b>Batalkan Event</b> atau <b>Reset Event</b>.
-              </div>
-
-              <div className="section-label" style={{ margin: '2px 0 0' }}>
-                Pratinjau Banner di Layar Pemain
-              </div>
-              <div className="event-banner" style={{ marginTop: 0, opacity: eventActive ? 1 : 0.55 }}>
-                <Megaphone size={15} color="#5b21b6" />
-                <span>
-                  <b>EVENT:</b> {eventBanner.trim() || 'Event Spesial sedang berlangsung!'}
-                  {eventIncomeMult > 1 && ` • Bonus ${eventIncomeMult}× Koin`}
-                </span>
-              </div>
-
-              <div className="admin-row" style={{ justifyContent: 'space-between', marginTop: 4 }}>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        {/* Scrollable Content Body */}
+        <div className="adm-body">
+          {/* TAB 1: EVENT & CUACA */}
+          {tab === 'event' && (
+            <div className="adm-stack">
+              {/* Section 1: Global Event Control */}
+              <div className="adm-panel">
+                <div className="adm-panel-head">
+                  <div>
+                    <div className="adm-panel-title">Event Global & Bonus Koin</div>
+                    <div className="adm-panel-desc">
+                      Berlaku realtime ke semua pemain. Event tanpa batas waktu berhenti saat kamu klik <b>Batalkan</b> atau <b>Reset</b>.
+                    </div>
+                  </div>
                   <button
                     type="button"
-                    className="btn compact danger"
-                    disabled={saving || !globalEvent.eventActive}
-                    onClick={handleCancelEvent}
+                    className={`adm-toggle ${eventActive ? 'on' : ''}`}
+                    onClick={() => setEventActive((v) => !v)}
                   >
-                    <Ban size={13} /> Batalkan Event
-                  </button>
-                  <button
-                    type="button"
-                    className="btn compact"
-                    disabled={saving}
-                    onClick={handleResetEvent}
-                  >
-                    <RotateCcw size={13} /> Reset Event
+                    <span className="adm-toggle-knob" />
+                    <span>{eventActive ? 'AKTIF' : 'MATI'}</span>
                   </button>
                 </div>
-                <button className="btn compact emerald" disabled={saving} onClick={handleSaveEventBanner}>
-                  <Sparkles size={13} /> Simpan & Publikasikan
-                </button>
+
+                <div className="adm-field">
+                  <span className="adm-label">Pengali Pendapatan Koin</span>
+                  <div className="adm-pill-row">
+                    {MULT_OPTIONS.map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        className={`adm-choice-pill ${eventIncomeMult === m ? 'active' : ''}`}
+                        onClick={() => setEventIncomeMult(m)}
+                      >
+                        {m === 1 ? '1× Normal' : `${String(m).replace('.', ',')}×`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <label className="adm-field">
+                  <span className="adm-label">Pesan Banner Pengumuman</span>
+                  <input
+                    className="select-input"
+                    type="text"
+                    placeholder="Contoh: Akhir Pekan Juragan! Bonus panen 2× untuk semua toples."
+                    value={eventBanner}
+                    onChange={(e) => setEventBanner(e.target.value)}
+                  />
+                </label>
+
+                <div className="adm-preview-box">
+                  <span className="adm-preview-tag">Pratinjau Layar Pemain</span>
+                  <div className="event-banner" style={{ marginTop: 4, opacity: eventActive ? 1 : 0.5 }}>
+                    <Megaphone size={14} color="#5b21b6" />
+                    <span>
+                      <b>EVENT:</b> {eventBanner.trim() || 'Event Spesial sedang berlangsung!'}
+                      {eventIncomeMult > 1 && ` • Bonus ${String(eventIncomeMult).replace('.', ',')}× Koin`}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="adm-panel-foot">
+                  <div className="adm-foot-left">
+                    <button
+                      type="button"
+                      className="btn compact danger"
+                      disabled={saving || !globalEvent.eventActive}
+                      onClick={handleCancelEvent}
+                    >
+                      <Ban size={13} /> Batalkan Event
+                    </button>
+                    <button
+                      type="button"
+                      className="btn compact"
+                      disabled={saving}
+                      onClick={handleResetAllEvent}
+                    >
+                      <RotateCcw size={13} /> Reset ke Normal
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn compact emerald"
+                    disabled={saving}
+                    onClick={handleSaveEvent}
+                  >
+                    <Check size={13} /> Simpan & Publikasikan
+                  </button>
+                </div>
+              </div>
+
+              {/* Section 2: Weather Control */}
+              <div className="adm-panel">
+                <div className="adm-panel-head">
+                  <div>
+                    <div className="adm-panel-title">Cuaca Global</div>
+                    <div className="adm-panel-desc">
+                      Ubah cuaca server dan durasi berlakunya secara langsung.
+                    </div>
+                  </div>
+                </div>
+
+                <div className="adm-weather-grid">
+                  {WEATHER_OPTIONS.map((w) => {
+                    const meta = WEATHER_CATALOG[w.type];
+                    return (
+                      <button
+                        key={w.type}
+                        type="button"
+                        className={`adm-weather-card ${weatherType === w.type ? 'active' : ''}`}
+                        onClick={() => setWeatherType(w.type)}
+                      >
+                        <span className="adm-weather-ico" style={{ color: meta.color }}>
+                          {w.icon}
+                        </span>
+                        <span className="adm-weather-name">{meta.label}</span>
+                        <span className="adm-weather-sub">{meta.shortEffect}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="adm-panel-foot">
+                  <div className="adm-pill-row">
+                    {DURATION_OPTIONS.map((d) => (
+                      <button
+                        key={d.min}
+                        type="button"
+                        className={`adm-choice-pill sm ${durationMin === d.min ? 'active' : ''}`}
+                        onClick={() => setDurationMin(d.min)}
+                      >
+                        {d.label}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    className="btn compact primary"
+                    disabled={saving}
+                    onClick={handleApplyWeather}
+                  >
+                    Terapkan Cuaca
+                  </button>
+                </div>
+              </div>
+
+              {/* Section 3: 1-Click Presets */}
+              <div className="adm-panel">
+                <div className="adm-panel-head">
+                  <div>
+                    <div className="adm-panel-title">Preset Event 1-Klik</div>
+                    <div className="adm-panel-desc">
+                      Langsung mengaktifkan kombinasi cuaca, banner & multiplier.
+                    </div>
+                  </div>
+                </div>
+                <div className="adm-preset-grid">
+                  <button type="button" className="adm-preset" disabled={saving} onClick={() => applyPreset('rain_mut')}>
+                    <CloudRain size={16} color="#2563eb" />
+                    <div>
+                      <div className="adm-preset-t">Hujan Mutasi</div>
+                      <div className="adm-preset-s">15m • Peluang mutasi naik</div>
+                    </div>
+                  </button>
+                  <button type="button" className="adm-preset" disabled={saving} onClick={() => applyPreset('moon_2x')}>
+                    <Moon size={16} color="#7c3aed" />
+                    <div>
+                      <div className="adm-preset-t">Purnama 2×</div>
+                      <div className="adm-preset-s">30m • Event Koin 2×</div>
+                    </div>
+                  </button>
+                  <button type="button" className="adm-preset" disabled={saving} onClick={() => applyPreset('golden_3x')}>
+                    <Zap size={16} color="#d97706" />
+                    <div>
+                      <div className="adm-preset-t">Golden Hour 3×</div>
+                      <div className="adm-preset-s">15m • Flash Event 3×</div>
+                    </div>
+                  </button>
+                  <button type="button" className="adm-preset" disabled={saving} onClick={() => applyPreset('nusantara_5x')}>
+                    <Sparkles size={16} color="#9333ea" />
+                    <div>
+                      <div className="adm-preset-t">Festival Nusantara 5×</div>
+                      <div className="adm-preset-s">30m • Purnama + Koin 5×</div>
+                    </div>
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* TAB 3: TOKO EVENT */}
-        {tab === 'shop' && (
-          <div className="admin-tab-body">
-            <div className="admin-card">
-              <div className="section-label" style={{ marginTop: 0 }}>
-                Tambah Telur Event Baru
+          {/* TAB 2: TOKO EVENT */}
+          {tab === 'shop' && (
+            <div className="adm-stack">
+              <div className="adm-panel">
+                <div className="adm-panel-head">
+                  <div>
+                    <div className="adm-panel-title">Tambah Telur Event ke Toko</div>
+                    <div className="adm-panel-desc">
+                      Muncul di bagian atas Toko Telur & Ikan untuk semua pemain.
+                    </div>
+                  </div>
+                </div>
+
+                <div className="adm-form-grid">
+                  <label className="adm-field">
+                    <span className="adm-label">Nama Telur</span>
+                    <input
+                      className="select-input"
+                      type="text"
+                      placeholder="Contoh: Telur Nusantara Spesial"
+                      value={eggLabel}
+                      onChange={(e) => setEggLabel(e.target.value)}
+                    />
+                  </label>
+                  <label className="adm-field">
+                    <span className="adm-label">Harga (Koin)</span>
+                    <input
+                      className="number-input"
+                      type="number"
+                      min={10}
+                      value={eggCost}
+                      onChange={(e) => setEggCost(Number(e.target.value))}
+                    />
+                  </label>
+                  <label className="adm-field">
+                    <span className="adm-label">Jaminan Rarity</span>
+                    <select
+                      className="select-input"
+                      value={eggRarity}
+                      onChange={(e) => setEggRarity(e.target.value as Rarity)}
+                    >
+                      {(['common', 'uncommon', 'rare', 'epic', 'mythic'] as Rarity[]).map((r) => (
+                        <option key={r} value={r}>
+                          Pasti {RARITY_LABELS[r]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="adm-field">
+                    <span className="adm-label">Mutasi Khusus</span>
+                    <select
+                      className="select-input"
+                      value={eggMutation}
+                      onChange={(e) => setEggMutation(e.target.value as MutationType)}
+                    >
+                      {(['normal', 'iridescent', 'albino', 'biolum'] as MutationType[]).map((m) => (
+                        <option key={m} value={m}>
+                          {MUTATION_LABELS[m]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                <div className="adm-panel-foot" style={{ justifyContent: 'flex-end' }}>
+                  <button type="button" className="btn compact amber" disabled={saving} onClick={handleAddEventEgg}>
+                    <Plus size={14} /> Tambah ke Toko Telur
+                  </button>
+                </div>
               </div>
-              <div className="admin-egg-form">
-                <input
-                  className="select-input"
-                  type="text"
-                  placeholder="Nama Telur Event"
-                  value={eggLabel}
-                  onChange={(e) => setEggLabel(e.target.value)}
-                />
-                <input
-                  className="number-input"
-                  type="number"
-                  min={10}
-                  placeholder="Harga Koin"
-                  value={eggCost}
-                  onChange={(e) => setEggCost(Number(e.target.value))}
-                />
-                <select
-                  className="select-input"
-                  value={eggRarity}
-                  onChange={(e) => setEggRarity(e.target.value as Rarity)}
-                >
-                  {(['common', 'uncommon', 'rare', 'epic', 'mythic'] as Rarity[]).map((r) => (
-                    <option key={r} value={r}>
-                      Pasti {RARITY_LABELS[r]}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  className="select-input"
-                  value={eggMutation}
-                  onChange={(e) => setEggMutation(e.target.value as MutationType)}
-                >
-                  {(['normal', 'iridescent', 'albino', 'biolum'] as MutationType[]).map((m) => (
-                    <option key={m} value={m}>
-                      Mutasi: {MUTATION_LABELS[m]}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="admin-row" style={{ justifyContent: 'space-between' }}>
-                <button className="btn compact amber" disabled={saving} onClick={handleAddEventEgg}>
-                  <Plus size={14} /> Tambah ke Toko Telur
-                </button>
-                {eventShopItems.length > 0 && (
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    <button className="btn compact" disabled={saving} onClick={handlePauseAllEggs}>
-                      <Pause size={12} /> Jeda Semua
-                    </button>
-                    <button className="btn compact danger" disabled={saving} onClick={handleClearAllEggs}>
-                      <Trash2 size={12} /> Hapus Semua
-                    </button>
+
+              <div className="adm-panel">
+                <div className="adm-panel-head">
+                  <div>
+                    <div className="adm-panel-title">Daftar Telur Event ({eventShopItems.length})</div>
+                    <div className="adm-panel-desc">Jeda sementara atau hapus permanen dari Toko.</div>
+                  </div>
+                  {eventShopItems.length > 0 && (
+                    <div className="adm-foot-left">
+                      <button type="button" className="btn compact" disabled={saving} onClick={handlePauseAllEggs}>
+                        <Pause size={12} /> Jeda Semua
+                      </button>
+                      <button type="button" className="btn compact danger" disabled={saving} onClick={handleClearAllEggs}>
+                        <Trash2 size={12} /> Hapus Semua
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {eventShopItems.length === 0 ? (
+                  <div className="adm-empty">Belum ada Telur Event di Toko.</div>
+                ) : (
+                  <div className="adm-list">
+                    {eventShopItems.map((item) => (
+                      <div
+                        className="adm-list-row"
+                        key={item.id}
+                        style={{
+                          background: item.active ? RARITY_BG[item.guaranteedRarity] : 'var(--paper)',
+                          borderColor: item.active ? RARITY_BORDER[item.guaranteedRarity] : 'rgba(60,40,27,0.28)',
+                          opacity: item.active ? 1 : 0.65,
+                        }}
+                      >
+                        <div className="adm-list-info">
+                          <div className="adm-list-title">
+                            <Egg size={14} color="#6d28d9" />
+                            <span>{item.label}</span>
+                            <span className={`chip ${item.active ? 'purple' : ''}`}>
+                              {item.active ? 'Aktif' : 'Dijeda'}
+                            </span>
+                          </div>
+                          <div className="adm-list-sub">
+                            {RARITY_LABELS[item.guaranteedRarity]}
+                            {item.forcedMutation ? ` • ${MUTATION_LABELS[item.forcedMutation]}` : ''} •{' '}
+                            <b>{formatCompactId(item.costCoins)} Koin</b>
+                          </div>
+                        </div>
+                        <div className="adm-list-actions">
+                          <button
+                            type="button"
+                            className="btn compact"
+                            disabled={saving}
+                            onClick={() => handleToggleEventEgg(item.id)}
+                          >
+                            {item.active ? <><Pause size={12} /> Jeda</> : <><Play size={12} /> Aktifkan</>}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-ico sm danger"
+                            title="Hapus permanen"
+                            disabled={saving}
+                            onClick={() => handleRemoveEventEgg(item.id)}
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
+            </div>
+          )}
 
-              {eventShopItems.length > 0 ? (
-                <div className="admin-egg-list">
-                  {eventShopItems.map((item) => (
-                    <div
-                      className="admin-egg-row"
-                      key={item.id}
-                      style={{ opacity: item.active ? 1 : 0.6 }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-                        <Egg size={14} color={item.active ? '#6d28d9' : '#64748b'} />
-                        <span style={{ fontWeight: 800, fontSize: '0.79rem' }}>{item.label}</span>
-                        <span className={`chip ${item.active ? 'purple' : ''}`}>
-                          {item.active ? 'Aktif' : 'Dijeda'}
-                        </span>
-                        <span className="mini-muted">
-                          {RARITY_LABELS[item.guaranteedRarity]}
-                          {item.forcedMutation ? ` • ${MUTATION_LABELS[item.forcedMutation]}` : ''} •{' '}
-                          {formatCompactId(item.costCoins)} Koin
-                        </span>
-                      </div>
-                      <div style={{ display: 'flex', gap: 5 }}>
-                        <button
-                          className="btn-ico xs"
-                          title={item.active ? 'Jeda sementara' : 'Aktifkan kembali'}
-                          disabled={saving}
-                          onClick={() => handleToggleEventEgg(item.id)}
-                        >
-                          {item.active ? <Pause size={12} /> : <Play size={12} />}
-                        </button>
-                        <button
-                          className="btn-ico xs danger"
-                          title="Hapus permanen"
-                          disabled={saving}
-                          onClick={() => handleRemoveEventEgg(item.id)}
-                        >
-                          <Trash2 size={12} />
-                        </button>
-                      </div>
+          {/* TAB 3: AKUN & STATE */}
+          {tab === 'state' && (
+            <div className="adm-stack">
+              {/* Quick Currency Panel */}
+              <div className="adm-panel">
+                <div className="adm-panel-head">
+                  <div>
+                    <div className="adm-panel-title">
+                      <Coins size={15} color="#b45309" /> Saldo Cepat Akunmu
                     </div>
-                  ))}
+                    <div className="adm-panel-desc">
+                      Klik tombol tambah langsung berlaku & tersimpan otomatis ke Cloud.
+                    </div>
+                  </div>
                 </div>
-              ) : (
-                <div className="mini-muted" style={{ textAlign: 'center', padding: '6px 0' }}>
-                  Belum ada Telur Event di Toko.
+
+                <div className="adm-quick-bar">
+                  <div className="adm-quick-row">
+                    <span className="adm-quick-label">
+                      Koin: <b>{formatCompactId(coins)}</b>
+                    </span>
+                    <div className="adm-pill-row">
+                      <button type="button" className="btn compact amber" onClick={() => quickAdjustCoins(10_000)}>+10 rb</button>
+                      <button type="button" className="btn compact amber" onClick={() => quickAdjustCoins(100_000)}>+100 rb</button>
+                      <button type="button" className="btn compact amber" onClick={() => quickAdjustCoins(1_000_000)}>+1 jt</button>
+                    </div>
+                  </div>
+                  <div className="adm-quick-row">
+                    <span className="adm-quick-label">
+                      Mutiara: <b>{formatCompactId(pearls)}</b>
+                    </span>
+                    <div className="adm-pill-row">
+                      <button type="button" className="btn compact primary" onClick={() => quickAdjustPearls(25)}>+25</button>
+                      <button type="button" className="btn compact primary" onClick={() => quickAdjustPearls(100)}>+100</button>
+                      <button type="button" className="btn compact primary" onClick={() => quickAdjustPearls(500)}>+500</button>
+                    </div>
+                  </div>
                 </div>
-              )}
+              </div>
+
+              {/* Editable State Form */}
+              <div className="adm-panel">
+                <div className="adm-panel-head">
+                  <div>
+                    <div className="adm-panel-title">
+                      <Store size={15} color="#1e6b52" /> Ubah State Progres & Beta 1.2
+                    </div>
+                    <div className="adm-panel-desc">
+                      Sesuaikan nilai di bawah lalu klik <b>Simpan Perubahan Akun</b>.
+                    </div>
+                  </div>
+                </div>
+
+                <div className="adm-form-grid">
+                  <label className="adm-field">
+                    <span className="adm-label">Koin ({formatCompactId(draftCoins)})</span>
+                    <input
+                      className="number-input"
+                      type="number"
+                      min={0}
+                      value={draftCoins}
+                      onChange={(e) => setDraftCoins(Number(e.target.value))}
+                    />
+                  </label>
+                  <label className="adm-field">
+                    <span className="adm-label">Mutiara ({formatCompactId(draftPearls)})</span>
+                    <input
+                      className="number-input"
+                      type="number"
+                      min={0}
+                      value={draftPearls}
+                      onChange={(e) => setDraftPearls(Number(e.target.value))}
+                    />
+                  </label>
+                  <label className="adm-field">
+                    <span className="adm-label">Slot Toples (2–{MAX_SLOTS})</span>
+                    <input
+                      className="number-input"
+                      type="number"
+                      min={2}
+                      max={MAX_SLOTS}
+                      value={draftSlots}
+                      onChange={(e) => setDraftSlots(Number(e.target.value))}
+                    />
+                  </label>
+                  <label className="adm-field">
+                    <span className="adm-label">Level Toko</span>
+                    <select
+                      className="select-input"
+                      value={draftShopLevel}
+                      onChange={(e) => setDraftShopLevel(Number(e.target.value) as ShopLevel)}
+                    >
+                      {([1, 2, 3] as ShopLevel[]).map((lvl) => (
+                        <option key={lvl} value={lvl}>
+                          Lv.{lvl} — {SHOP_LEVELS[lvl].name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="adm-field">
+                    <span className="adm-label">Pity Telur (0–{EGG_PITY_THRESHOLD - 1})</span>
+                    <input
+                      className="number-input"
+                      type="number"
+                      min={0}
+                      max={EGG_PITY_THRESHOLD - 1}
+                      value={draftPity}
+                      onChange={(e) => setDraftPity(Number(e.target.value))}
+                    />
+                  </label>
+                  <label className="adm-field">
+                    <span className="adm-label">Tema Rak</span>
+                    <select
+                      className="select-input"
+                      value={draftTheme}
+                      onChange={(e) => setDraftTheme(e.target.value as RackThemeId)}
+                    >
+                      {RACK_THEMES.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="adm-field">
+                    <span className="adm-label">Piala Kontes</span>
+                    <input
+                      className="number-input"
+                      type="number"
+                      min={0}
+                      value={draftTrophies}
+                      onChange={(e) => setDraftTrophies(Number(e.target.value))}
+                    />
+                  </label>
+                  <label className="adm-field">
+                    <span className="adm-label">Absen Streak (0–7)</span>
+                    <input
+                      className="number-input"
+                      type="number"
+                      min={0}
+                      max={7}
+                      value={draftStreak}
+                      onChange={(e) => setDraftStreak(Number(e.target.value))}
+                    />
+                  </label>
+                </div>
+
+                <div className="adm-panel-foot" style={{ justifyContent: 'flex-end' }}>
+                  <button type="button" className="btn compact emerald" onClick={handleSaveStatePatch}>
+                    <Check size={13} /> Simpan Perubahan Akun
+                  </button>
+                </div>
+              </div>
+
+              {/* Instant Actions Panel */}
+              <div className="adm-panel">
+                <div className="adm-panel-head">
+                  <div>
+                    <div className="adm-panel-title">
+                      <UserCheck size={15} color="#235789" /> Aksi Instan (Langsung Berlaku)
+                    </div>
+                  </div>
+                </div>
+
+                <div className="adm-quick-bar">
+                  <div className="adm-quick-row">
+                    <span className="adm-quick-label">
+                      Kang Ujang
+                      <small>
+                        Panen: {now < assistant.autoHarvestUntil ? formatRemain(assistant.autoHarvestUntil) : 'Off'} • Air:{' '}
+                        {now < assistant.autoWaterUntil ? formatRemain(assistant.autoWaterUntil) : 'Off'}
+                      </small>
+                    </span>
+                    <div className="adm-pill-row">
+                      <button type="button" className="btn compact emerald" onClick={() => toggleAdminAssistant('harvest')}>+30m Panen</button>
+                      <button type="button" className="btn compact primary" onClick={() => toggleAdminAssistant('water')}>+30m Air</button>
+                      <button type="button" className="btn compact" onClick={() => toggleAdminAssistant('off')}>Matikan</button>
+                    </div>
+                  </div>
+
+                  <div className="adm-quick-row">
+                    <span className="adm-quick-label">Restok Paksa</span>
+                    <div className="adm-pill-row">
+                      <button type="button" className="btn compact" onClick={() => adminForceRestock('fish')}>
+                        <RefreshCw size={12} /> Toko Ikan
+                      </button>
+                      <button type="button" className="btn compact" onClick={() => adminForceRestock('equip')}>
+                        <RefreshCw size={12} /> Toko Alat
+                      </button>
+                      <button type="button" className="btn compact amber" onClick={() => adminForceRestock('both')}>
+                        <RefreshCw size={12} /> Semua
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="adm-quick-row">
+                    <span className="adm-quick-label">Event Mini & Harian</span>
+                    <div className="adm-pill-row">
+                      <button type="button" className="btn compact amber" onClick={() => adminSpawnMiniEvent('golden_bubble')}>
+                        <Sparkles size={12} /> Gelembung Emas
+                      </button>
+                      <button type="button" className="btn compact primary" onClick={() => adminSpawnMiniEvent('collector_egg')}>
+                        Kolektor Telur
+                      </button>
+                      <button type="button" className="btn compact emerald" onClick={() => adminSpawnMiniEvent('collector_buy')}>
+                        Kolektor Pembeli
+                      </button>
+                      <button type="button" className="btn compact" onClick={adminResetDailyOrders}>
+                        <RotateCcw size={12} /> Reset Misi
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* TAB 4: KONTROL STATE (SEMUA STATE BETA 1.1 & 1.2) */}
-        {tab === 'state' && (
-          <div className="admin-tab-body" style={{ gap: 10 }}>
-            {/* Quick Currency & Progression */}
-            <div className="admin-card">
-              <div className="section-label" style={{ marginTop: 0 }}>
-                <Coins size={12} style={{ verticalAlign: 'middle' }} /> Saldo & Progres Akun
-              </div>
-              <div className="admin-row" style={{ gap: 5 }}>
-                <button className="btn compact amber" onClick={() => quickAdjustCoins(10_000)}>+10 rb</button>
-                <button className="btn compact amber" onClick={() => quickAdjustCoins(100_000)}>+100 rb</button>
-                <button className="btn compact amber" onClick={() => quickAdjustCoins(1_000_000)}>+1 jt</button>
-                <button className="btn compact primary" onClick={() => quickAdjustPearls(25)}>+25 Mutiara</button>
-                <button className="btn compact primary" onClick={() => quickAdjustPearls(100)}>+100 Mutiara</button>
-              </div>
-
-              <div className="admin-egg-form" style={{ marginTop: 4 }}>
-                <label className="welcome-field">
-                  <span>Koin ({formatCompactId(draftCoins)})</span>
-                  <input
-                    className="number-input"
-                    type="number"
-                    min={0}
-                    value={draftCoins}
-                    onChange={(e) => setDraftCoins(Number(e.target.value))}
-                  />
-                </label>
-                <label className="welcome-field">
-                  <span>Mutiara ({formatCompactId(draftPearls)})</span>
-                  <input
-                    className="number-input"
-                    type="number"
-                    min={0}
-                    value={draftPearls}
-                    onChange={(e) => setDraftPearls(Number(e.target.value))}
-                  />
-                </label>
-                <label className="welcome-field">
-                  <span>Slot Toples (2–{MAX_SLOTS})</span>
-                  <input
-                    className="number-input"
-                    type="number"
-                    min={2}
-                    max={MAX_SLOTS}
-                    value={draftSlots}
-                    onChange={(e) => setDraftSlots(Number(e.target.value))}
-                  />
-                </label>
-                <label className="welcome-field">
-                  <span>Piala Kontes</span>
-                  <input
-                    className="number-input"
-                    type="number"
-                    min={0}
-                    value={draftTrophies}
-                    onChange={(e) => setDraftTrophies(Number(e.target.value))}
-                  />
-                </label>
-              </div>
-            </div>
-
-            {/* Beta 1.2 State Controls */}
-            <div className="admin-card">
-              <div className="section-label" style={{ marginTop: 0 }}>
-                <Store size={12} style={{ verticalAlign: 'middle' }} /> Level Toko, Pity, Streak & Tema
-              </div>
-              <div className="admin-egg-form">
-                <label className="welcome-field">
-                  <span>Level Toko</span>
-                  <select
-                    className="select-input"
-                    value={draftShopLevel}
-                    onChange={(e) => setDraftShopLevel(Number(e.target.value) as ShopLevel)}
-                  >
-                    {([1, 2, 3] as ShopLevel[]).map((lvl) => (
-                      <option key={lvl} value={lvl}>
-                        Lv.{lvl} — {SHOP_LEVELS[lvl].name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="welcome-field">
-                  <span>Pity Telur (0–{EGG_PITY_THRESHOLD - 1})</span>
-                  <input
-                    className="number-input"
-                    type="number"
-                    min={0}
-                    max={EGG_PITY_THRESHOLD - 1}
-                    value={draftPity}
-                    onChange={(e) => setDraftPity(Number(e.target.value))}
-                  />
-                </label>
-                <label className="welcome-field">
-                  <span>Absen Streak (0–7)</span>
-                  <input
-                    className="number-input"
-                    type="number"
-                    min={0}
-                    max={7}
-                    value={draftStreak}
-                    onChange={(e) => setDraftStreak(Number(e.target.value))}
-                  />
-                </label>
-                <label className="welcome-field">
-                  <span>Tema Rak</span>
-                  <select
-                    className="select-input"
-                    value={draftTheme}
-                    onChange={(e) => setDraftTheme(e.target.value as RackThemeId)}
-                  >
-                    {RACK_THEMES.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>
-                <button className="btn compact emerald" onClick={handleSaveStatePatch}>
-                  <Sparkles size={13} /> Terapkan Perubahan State
-                </button>
-              </div>
-            </div>
-
-            {/* Assistant, Stock Restock & Mini-Events */}
-            <div className="admin-card">
-              <div className="section-label" style={{ marginTop: 0 }}>
-                <UserCheck size={12} style={{ verticalAlign: 'middle' }} /> Asisten, Stok Toko & Mini-Event
-              </div>
-              <div className="mini-muted">
-                Asisten Panen: <b>{now < assistant.autoHarvestUntil ? formatRemain(assistant.autoHarvestUntil) : 'Nonaktif'}</b> •
-                Asisten Air: <b>{now < assistant.autoWaterUntil ? formatRemain(assistant.autoWaterUntil) : 'Nonaktif'}</b>
-              </div>
-              <div className="admin-row" style={{ gap: 6 }}>
-                <button className="btn compact emerald" onClick={() => toggleAdminAssistant('harvest')}>
-                  +30m Auto-Panen
-                </button>
-                <button className="btn compact primary" onClick={() => toggleAdminAssistant('water')}>
-                  +30m Auto-Air
-                </button>
-                <button className="btn compact" onClick={() => toggleAdminAssistant('off')}>
-                  Matikan Asisten
-                </button>
-              </div>
-
-              <div className="admin-row" style={{ gap: 6, marginTop: 4 }}>
-                <button className="btn compact" onClick={() => adminForceRestock('fish')}>
-                  <RefreshCw size={12} /> Restok Toko Ikan
-                </button>
-                <button className="btn compact" onClick={() => adminForceRestock('equip')}>
-                  <RefreshCw size={12} /> Restok Toko Alat
-                </button>
-                <button className="btn compact amber" onClick={() => adminForceRestock('both')}>
-                  <RefreshCw size={12} /> Restok Semua
-                </button>
-              </div>
-
-              <div className="admin-row" style={{ gap: 6, marginTop: 4 }}>
-                <button className="btn compact amber" onClick={() => adminSpawnMiniEvent('golden_bubble')}>
-                  <Sparkles size={12} /> Gelembung Emas
-                </button>
-                <button className="btn compact primary" onClick={() => adminSpawnMiniEvent('collector_egg')}>
-                  Kolektor Telur
-                </button>
-                <button className="btn compact emerald" onClick={() => adminSpawnMiniEvent('collector_buy')}>
-                  Kolektor Pembeli
-                </button>
-                <button className="btn compact" onClick={adminResetDailyOrders}>
-                  <RotateCcw size={12} /> Reset Misi & Absen
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* TAB 5: PEMAIN */}
-        {tab === 'players' && (
-          <div className="admin-tab-body">
-            <div className="admin-card">
-              <div className="admin-row" style={{ justifyContent: 'space-between' }}>
-                <span style={{ fontWeight: 800, fontSize: '0.82rem' }}>
-                  Direktori Pemain Terbaru ({totalPlayers ?? 0} total)
-                </span>
+          {/* TAB 4: PEMAIN */}
+          {tab === 'players' && (
+            <div className="adm-panel">
+              <div className="adm-panel-head">
+                <div>
+                  <div className="adm-panel-title">Direktori Pemain ({totalPlayers ?? 0})</div>
+                  <div className="adm-panel-desc">Menampilkan 15 akun terakhir yang aktif sinkron ke Cloud.</div>
+                </div>
                 <button
+                  type="button"
                   className="btn compact"
                   disabled={loadingPlayers}
                   onClick={loadPlayers}
@@ -1073,34 +1120,39 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
                 </button>
               </div>
 
-              {players.length > 0 ? (
-                <div className="admin-player-list">
+              {players.length === 0 ? (
+                <div className="adm-empty">
+                  Belum ada data pemain terbaca. Pastikan migrasi SQL terbaru sudah dijalankan.
+                </div>
+              ) : (
+                <div className="adm-list">
                   {players.map((p) => (
-                    <div className="admin-player-row" key={p.id}>
-                      <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span style={{ fontWeight: 800, fontSize: '0.8rem' }}>{p.username}</span>
-                          <span className={`chip ${p.role === 'admin' ? 'purple' : ''}`}>
-                            {p.role === 'admin' ? 'Admin' : 'Pemain'}
-                          </span>
-                        </div>
-                        <div className="mini-muted">
-                          {formatCompactId(p.coins ?? 0)} Koin • Lv.{p.shop_level ?? 1} •{' '}
-                          {p.collection_count ?? 1} Koleksi • {p.trophies ?? 0} Piala
+                    <div className="adm-list-row" key={p.id}>
+                      <div className="adm-player-left">
+                        <span className="adm-avatar">
+                          {(p.username || 'J').slice(0, 1).toUpperCase()}
+                        </span>
+                        <div className="adm-list-info">
+                          <div className="adm-list-title">
+                            <span>{p.username}</span>
+                            <span className={`chip ${p.role === 'admin' ? 'purple' : ''}`}>
+                              {p.role === 'admin' ? 'Admin' : 'Pemain'}
+                            </span>
+                          </div>
+                          <div className="adm-list-sub">
+                            <b>{formatCompactId(p.coins ?? 0)} Koin</b> • Lv.{p.shop_level ?? 1} •{' '}
+                            {p.collection_count ?? 1} Koleksi • {p.trophies ?? 0} Piala
+                          </div>
                         </div>
                       </div>
                       <span className="mini-muted">{formatDateShort(p.updated_at)}</span>
                     </div>
                   ))}
                 </div>
-              ) : (
-                <div className="mini-muted" style={{ padding: '6px 0' }}>
-                  Belum ada data pemain terbaca. Pastikan migrasi SQL terbaru sudah dijalankan.
-                </div>
               )}
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );
