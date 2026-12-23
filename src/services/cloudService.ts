@@ -124,6 +124,7 @@ export async function signUpWithEmail(
       password,
       options: {
         data: { username: cleanName },
+        emailRedirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
       },
     });
     if (error) {
