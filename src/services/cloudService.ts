@@ -1,7 +1,11 @@
 import {
+  ContestEntryRow,
   EventShopItem,
+  Fish,
   GameStateData,
   GlobalEventConfig,
+  LeaderboardEntry,
+  LiveMarketListing,
   UserSession,
   WeatherType,
 } from '../types/game';
@@ -145,15 +149,31 @@ export async function saveCloudSave(
   if (!isSupabaseConfigured || !supabase) {
     return { ok: false, error: 'Cloud save tidak aktif.' };
   }
+  const nowIso = new Date().toISOString();
   const { error } = await supabase.from('player_saves').upsert(
     {
       user_id: userId,
       state_json: { ...state, lastSavedAt: Date.now() },
-      updated_at: new Date().toISOString(),
+      updated_at: nowIso,
     },
     { onConflict: 'user_id' }
   );
   if (error) return { ok: false, error: error.message };
+
+  // Sinkronkan statistik publik ke profiles untuk Leaderboard Global
+  supabase
+    .from('profiles')
+    .update({
+      coins: Math.max(0, Math.floor(state.coins)),
+      pearls: Math.max(0, Math.floor(state.pearls)),
+      unlocked_slots: state.unlockedSlots,
+      collection_count: state.collectionLog?.length ?? 1,
+      trophies: state.trophies ?? 0,
+      updated_at: nowIso,
+    })
+    .eq('id', userId)
+    .then(() => {});
+
   return { ok: true };
 }
 
@@ -266,5 +286,135 @@ export async function fetchAdminPlayers(): Promise<{
   return {
     players: data as AdminPlayerRow[],
     totalCount: count ?? data.length,
+  };
+}
+
+// === Beta 1.1: Leaderboard Global ===
+export async function fetchLeaderboard(
+  sortBy: 'coins' | 'collection_count' | 'trophies' = 'coins'
+): Promise<LeaderboardEntry[]> {
+  if (!isSupabaseConfigured || !supabase) return [];
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, username, coins, pearls, unlocked_slots, collection_count, trophies')
+    .order(sortBy, { ascending: false })
+    .limit(15);
+
+  if (error || !data) return [];
+  return data as LeaderboardEntry[];
+}
+
+// === Beta 1.1: Kontes Cupang Mingguan ===
+export async function submitContestEntryCloud(entry: {
+  weekKey: string;
+  userId: string;
+  username: string;
+  fish: Fish;
+  score: number;
+}): Promise<{ ok: boolean; error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { ok: false, error: 'Offline' };
+  const { error } = await supabase.from('contest_entries').upsert(
+    {
+      week_key: entry.weekKey,
+      user_id: entry.userId,
+      username: entry.username,
+      fish_name: entry.fish.name,
+      rarity: entry.fish.rarity,
+      tail: entry.fish.tail,
+      pattern: entry.fish.pattern,
+      mutation: entry.fish.mutation,
+      score: entry.score,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'week_key,user_id' }
+  );
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
+export async function fetchContestLeaderboard(weekKey: string): Promise<ContestEntryRow[]> {
+  if (!isSupabaseConfigured || !supabase) return [];
+  const { data, error } = await supabase
+    .from('contest_entries')
+    .select('*')
+    .eq('week_key', weekKey)
+    .order('score', { ascending: false })
+    .limit(15);
+
+  if (error || !data) return [];
+  return data as ContestEntryRow[];
+}
+
+// === Beta 1.1: Pasar Mutiara Live PvP ===
+export async function fetchLiveMarketListings(): Promise<LiveMarketListing[]> {
+  if (!isSupabaseConfigured || !supabase) return [];
+  const { data, error } = await supabase
+    .from('live_market_listings')
+    .select('*')
+    .eq('status', 'active')
+    .order('created_at', { ascending: false })
+    .limit(25);
+
+  if (error || !data) return [];
+  return data as LiveMarketListing[];
+}
+
+export async function createLiveMarketListing(
+  sellerId: string,
+  sellerName: string,
+  fish: Fish,
+  pricePearls: number
+): Promise<{ ok: boolean; id?: string; error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { ok: false, error: 'Cloud tidak aktif.' };
+  const { data, error } = await supabase
+    .from('live_market_listings')
+    .insert({
+      seller_id: sellerId,
+      seller_name: sellerName,
+      fish_json: { ...fish, isListed: false },
+      price_pearls: pricePearls,
+      status: 'active',
+    })
+    .select('id')
+    .single();
+
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, id: data?.id as string };
+}
+
+export async function cancelLiveMarketListing(
+  listingId: string
+): Promise<{ ok: boolean; error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { ok: false, error: 'Cloud tidak aktif.' };
+  const { error } = await supabase
+    .from('live_market_listings')
+    .update({ status: 'cancelled' })
+    .eq('id', listingId);
+
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
+export async function purchaseLiveMarketListing(
+  listingId: string
+): Promise<{ ok: boolean; fish?: Fish; pricePearls?: number; sellerName?: string; error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { ok: false, error: 'Cloud tidak aktif.' };
+  const { data, error } = await supabase.rpc('purchase_live_market_listing', {
+    p_listing_id: listingId,
+  });
+  if (error || !data) return { ok: false, error: error?.message || 'Gagal membeli.' };
+  const res = data as {
+    ok: boolean;
+    fish_json?: Fish;
+    price_pearls?: number;
+    seller_name?: string;
+    error?: string;
+  };
+  if (!res.ok) return { ok: false, error: res.error || 'Gagal membeli.' };
+  return {
+    ok: true,
+    fish: res.fish_json,
+    pricePearls: res.price_pearls,
+    sellerName: res.seller_name,
   };
 }

@@ -46,7 +46,9 @@ export function getFishIncomePerSec(
   }
 
   const flareBonus = isFlaring ? 1.5 : 1.0;
-  const decorBonus = jar.hasLed ? 1.25 : 1.0;
+  const ledBonus = jar.hasLed ? 1.25 : 1.0;
+  const decorIncomeBonus =
+    jar.decor === 'rasamala' ? 1.12 : jar.decor === 'lava_rock' ? 1.06 : 1.0;
   const collectionBonus = getCollectionBonusMult(collectionCount);
   const weatherBonus = WEATHER_CATALOG[weather]?.incomeMult ?? 1.0;
   const globalEventBonus = Math.max(1, eventMult);
@@ -57,7 +59,8 @@ export function getFishIncomePerSec(
     mutation *
     condition *
     flareBonus *
-    decorBonus *
+    ledBonus *
+    decorIncomeBonus *
     collectionBonus *
     weatherBonus *
     globalEventBonus
@@ -74,7 +77,8 @@ export function getJarBubbleCap(
   eventMult = 1
 ): number {
   const rate = getFishIncomePerSec(jar, fish, upgrades, collectionCount, now, weather, eventMult);
-  return Math.max(40, Math.round(rate * BUBBLE_CAP_SECONDS));
+  const capMult = jar.decor === 'lava_rock' ? 1.15 : 1.0;
+  return Math.max(40, Math.round(rate * BUBBLE_CAP_SECONDS * capMult));
 }
 
 export function getFishSellValue(fish: Fish): { coins: number; pearls: number } {

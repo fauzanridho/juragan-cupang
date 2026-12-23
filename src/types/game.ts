@@ -4,6 +4,8 @@ export type TailType = 'plakat' | 'halfmoon' | 'crowntail' | 'rosetail';
 export type PatternType = 'solid' | 'koi' | 'marble' | 'galaxy';
 export type MutationType = 'normal' | 'iridescent' | 'albino' | 'biolum';
 export type WeatherType = 'sunny' | 'rain' | 'full_moon' | 'golden_hour';
+export type JarDecorType = 'none' | 'anubias' | 'rasamala' | 'lava_rock';
+export type RackThemeId = 'teak' | 'bamboo' | 'aquascape' | 'sultan';
 
 export interface ActiveWeather {
   type: WeatherType;
@@ -69,6 +71,7 @@ export interface Jar {
   growthBoostUntil: number; // 2x growth dari jentik nyamuk
   hasFilter?: boolean; // Filter/Aerator terpasang khusus di toples ini
   hasLed?: boolean; // Lampu LED terpasang khusus di toples ini
+  decor?: JarDecorType; // Dekorasi toples (anubias / rasamala / lava_rock)
   bubbleBank: number; // Koin belum dipanen
   lastTickAt: number;
 }
@@ -85,6 +88,9 @@ export interface Inventory {
   ketapang: number;
   filter: number;
   ledLight: number;
+  anubias: number;
+  rasamala: number;
+  lava_rock: number;
 }
 
 export interface ShopStockItem {
@@ -106,6 +112,16 @@ export interface MarketListing {
   isOwnListing?: boolean;
 }
 
+export interface LiveMarketListing {
+  id: string;
+  seller_id: string;
+  seller_name: string;
+  fish_json: Fish;
+  price_pearls: number;
+  status: 'active' | 'sold' | 'cancelled';
+  created_at: string;
+}
+
 export interface MuseumEntry {
   key: string; // rarity:tail:pattern
   fishName: string;
@@ -116,6 +132,74 @@ export interface MuseumEntry {
   primaryColor: string;
   accentColor: string;
   donatedAt: number;
+}
+
+export type DailyOrderType = 'harvest' | 'feed' | 'water' | 'breed' | 'buy_egg';
+
+export interface DailyOrder {
+  id: string;
+  customerName: string;
+  title: string;
+  type: DailyOrderType;
+  target: number;
+  progress: number;
+  rewardCoins: number;
+  rewardPearls: number;
+  claimed: boolean;
+}
+
+export interface ContestSubmission {
+  weekKey: string;
+  fishName: string;
+  rarity: Rarity;
+  tail: TailType;
+  pattern: PatternType;
+  mutation: MutationType;
+  score: number;
+  tier: 'Perunggu' | 'Perak' | 'Emas' | 'Juara Umum';
+}
+
+export interface ContestEntryRow {
+  week_key: string;
+  user_id: string;
+  username: string;
+  fish_name: string;
+  rarity: Rarity;
+  tail: TailType;
+  pattern: PatternType;
+  mutation: MutationType;
+  score: number;
+  updated_at: string;
+}
+
+export interface LeaderboardEntry {
+  id: string;
+  username: string;
+  coins: number;
+  pearls: number;
+  unlocked_slots: number;
+  collection_count: number;
+  trophies: number;
+}
+
+export interface GoldenBubbleEvent {
+  jarId: string;
+  expiresAt: number;
+  bonusCoins: number;
+  bonusPearl: boolean;
+}
+
+export interface TravelingCollectorEvent {
+  id: string;
+  name: string;
+  kind: 'offer_egg' | 'buy_fish';
+  expiresAt: number;
+  costCoins?: number;
+  guaranteedRarity?: Rarity;
+  targetJarId?: string;
+  fishName?: string;
+  offerCoins?: number;
+  offerPearls?: number;
 }
 
 export interface GameStateData {
@@ -135,5 +219,12 @@ export interface GameStateData {
   marketListings: MarketListing[];
   activeWeather: ActiveWeather;
   tutorialCompleted?: boolean;
+  dailyOrderDate?: string;
+  dailyOrders?: DailyOrder[];
+  loginStreak?: number;
+  lastCheckInDate?: string;
+  rackTheme?: RackThemeId;
+  trophies?: number;
+  contestSubmission?: ContestSubmission | null;
   lastSavedAt: number;
 }

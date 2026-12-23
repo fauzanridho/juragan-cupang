@@ -190,3 +190,128 @@ export function getBreedCost(parentAGen: number, parentBGen: number): number {
   const maxGen = Math.max(parentAGen, parentBGen);
   return Math.round(120 * Math.pow(1.45, maxGen - 1));
 }
+
+
+export const DECOR_CATALOG: Record<
+  'anubias' | 'rasamala' | 'lava_rock',
+  {
+    label: string;
+    cost: number;
+    shortEffect: string;
+    waterDecayMult: number;
+    incomeMult: number;
+    capMult: number;
+  }
+> = {
+  anubias: {
+    label: 'Tanaman Anubias',
+    cost: 420,
+    shortEffect: 'Air awet +20%',
+    waterDecayMult: 0.8,
+    incomeMult: 1.0,
+    capMult: 1.0,
+  },
+  rasamala: {
+    label: 'Kayu Rasamala',
+    cost: 550,
+    shortEffect: '+12% Koin/dtk',
+    waterDecayMult: 1.0,
+    incomeMult: 1.12,
+    capMult: 1.0,
+  },
+  lava_rock: {
+    label: 'Batu Lava',
+    cost: 480,
+    shortEffect: '+15% Busa & +6% Koin',
+    waterDecayMult: 1.0,
+    incomeMult: 1.06,
+    capMult: 1.15,
+  },
+};
+
+export const RACK_THEMES: {
+  id: 'teak' | 'bamboo' | 'aquascape' | 'sultan';
+  label: string;
+  desc: string;
+  requiredCodex: number;
+}[] = [
+  { id: 'teak', label: 'Kayu Jati Klasik', desc: 'Rak papan jati hangat standar toko', requiredCodex: 0 },
+  { id: 'bamboo', label: 'Rak Bambu Hijau', desc: 'Nuansa saung bambu alami yang adem', requiredCodex: 5 },
+  { id: 'aquascape', label: 'Galeri Aquascape', desc: 'Bingkai batu gelap bergaya kontes', requiredCodex: 12 },
+  { id: 'sultan', label: 'Etalase Sultan', desc: 'Kayu mahoni & aksen kuningan emas', requiredCodex: 22 },
+];
+
+export interface StreakRewardDef {
+  day: number;
+  label: string;
+  coins: number;
+  pearls: number;
+  item?: 'pellet' | 'jentik' | 'ketapang' | 'filter' | 'ledLight' | 'epic_egg';
+  itemQty?: number;
+}
+
+export const STREAK_REWARDS: StreakRewardDef[] = [
+  { day: 1, label: '150 Koin + 2 Pelet', coins: 150, pearls: 0, item: 'pellet', itemQty: 2 },
+  { day: 2, label: '250 Koin + 2 Jentik', coins: 250, pearls: 0, item: 'jentik', itemQty: 2 },
+  { day: 3, label: '3 Mutiara + 2 Ketapang', coins: 0, pearls: 3, item: 'ketapang', itemQty: 2 },
+  { day: 4, label: '500 Koin + 3 Jentik', coins: 500, pearls: 0, item: 'jentik', itemQty: 3 },
+  { day: 5, label: '5 Mutiara + 1 Filter', coins: 0, pearls: 5, item: 'filter', itemQty: 1 },
+  { day: 6, label: '900 Koin + 1 Lampu LED', coins: 900, pearls: 0, item: 'ledLight', itemQty: 1 },
+  { day: 7, label: '8 Mutiara + Telur Epik!', coins: 0, pearls: 8, item: 'epic_egg', itemQty: 1 },
+];
+
+export interface ContestThemeDef {
+  id: string;
+  title: string;
+  desc: string;
+  bonusTail?: TailType;
+  bonusPattern?: PatternType;
+  bonusMutationOnly?: boolean;
+}
+
+export const CONTEST_THEMES: ContestThemeDef[] = [
+  {
+    id: 'halfmoon',
+    title: 'Piala Kipas Halfmoon',
+    desc: 'Bonus +30 poin untuk ekor Halfmoon atau Rosetail.',
+    bonusTail: 'halfmoon',
+  },
+  {
+    id: 'koi_marble',
+    title: 'Kontes Corak Koi & Marble',
+    desc: 'Bonus +30 poin untuk pola Koi atau Marble.',
+    bonusPattern: 'koi',
+  },
+  {
+    id: 'crowntail',
+    title: 'Arena Serit Crowntail',
+    desc: 'Bonus +30 poin untuk ekor Crowntail.',
+    bonusTail: 'crowntail',
+  },
+  {
+    id: 'mutasi',
+    title: 'Gala Mutasi Langka',
+    desc: 'Bonus +35 poin untuk ikan dengan mutasi non-normal.',
+    bonusMutationOnly: true,
+  },
+];
+
+export function getTodayDateKey(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function getCurrentWeekKey(): string {
+  const d = new Date();
+  const start = new Date(d.getFullYear(), 0, 1);
+  const week = Math.ceil(((d.getTime() - start.getTime()) / 86400000 + start.getDay() + 1) / 7);
+  return `${d.getFullYear()}-W${String(week).padStart(2, '0')}`;
+}
+
+export function getCurrentContestTheme(): ContestThemeDef {
+  const weekNum = Number(getCurrentWeekKey().split('-W')[1] || 1);
+  return CONTEST_THEMES[weekNum % CONTEST_THEMES.length];
+}

@@ -13,6 +13,8 @@ import {
 } from './components/Modals';
 import { RackLayoutMode, SettingsModal } from './components/SettingsModal';
 import { EquippedTool, TasHud } from './components/TasHud';
+import { ArenaModal } from './components/ArenaModal';
+import { MissionsModal } from './components/MissionsModal';
 import { TutorialModal } from './components/TutorialModal';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import {
@@ -51,7 +53,7 @@ function loadSavedLayout(): RackLayoutMode {
   } catch {
     // Ignore
   }
-  return 'shelf';
+  return 'compact';
 }
 
 function formatAwayDuration(sec: number): string {
@@ -71,6 +73,9 @@ export function App() {
   const activeWeather = useGameStore((s) => s.activeWeather);
   const globalEvent = useGameStore((s) => s.globalEvent);
   const session = useGameStore((s) => s.session);
+  const rackTheme = useGameStore((s) => s.rackTheme ?? 'teak');
+  const goldenBubble = useGameStore((s) => s.goldenBubble);
+  const travelingCollector = useGameStore((s) => s.travelingCollector);
   const tutorialCompleted = useGameStore((s) => s.tutorialCompleted);
   const offlineSummary = useGameStore((s) => s.offlineSummary);
   const selectedJarId = useGameStore((s) => s.selectedJarId);
@@ -91,6 +96,10 @@ export function App() {
   const triggerFlare = useGameStore((s) => s.triggerFlare);
   const placeFishFromStorage = useGameStore((s) => s.placeFishFromStorage);
   const installJarEquip = useGameStore((s) => s.installJarEquip);
+  const installJarDecor = useGameStore((s) => s.installJarDecor);
+  const popGoldenBubble = useGameStore((s) => s.popGoldenBubble);
+  const acceptCollectorOffer = useGameStore((s) => s.acceptCollectorOffer);
+  const dismissCollector = useGameStore((s) => s.dismissCollector);
   const buyNextSlot = useGameStore((s) => s.buyNextSlot);
 
   const [authChecked, setAuthChecked] = useState(false);
@@ -201,6 +210,9 @@ export function App() {
     if (tool.type === 'fish') return !jar.fish;
     if (tool.type === 'filter') return !jar.hasFilter;
     if (tool.type === 'ledLight') return !jar.hasLed;
+    if (tool.type === 'anubias' || tool.type === 'rasamala' || tool.type === 'lava_rock') {
+      return jar.decor !== tool.type;
+    }
     if (!jar.fish || isEgg) return false;
     if (tool.type === 'ketapang') return now >= jar.ketapangUntil;
     if (tool.type === 'flare') return tankUpgrades.mirror && now >= jar.flareUntil;
@@ -229,6 +241,9 @@ export function App() {
     } else if (tool.type === 'ledLight') {
       ok = installJarEquip(jarId, 'ledLight');
       if (ok && useGameStore.getState().inventory.ledLight <= 0) setEquippedTool(null);
+    } else if (tool.type === 'anubias' || tool.type === 'rasamala' || tool.type === 'lava_rock') {
+      ok = installJarDecor(jarId, tool.type);
+      if (ok && useGameStore.getState().inventory[tool.type] <= 0) setEquippedTool(null);
     } else if (tool.type === 'fish') {
       ok = placeFishFromStorage(tool.fishId, jarId);
       if (ok) setEquippedTool(null);
@@ -331,6 +346,20 @@ export function App() {
             </div>
           )}
 
+          {goldenBubble && goldenBubble.jarId === jar.id && !activeTool && (
+            <button
+              type="button"
+              className="golden-bubble-btn"
+              title="Klik cepat! Gelembung Emas berhadiah!"
+              onClick={(e) => {
+                e.stopPropagation();
+                popGoldenBubble();
+              }}
+            >
+              <Sparkles size={13} /> +{goldenBubble.bonusCoins}
+            </button>
+          )}
+
           {(needsWater || needsFood) && !activeTool && (
             <div
               className="care-alerts"
@@ -353,7 +382,7 @@ export function App() {
             <div className="drop-badge">
               {activeTool?.type === 'fish'
                 ? 'Taruh di sini'
-                : activeTool?.type === 'filter' || activeTool?.type === 'ledLight'
+                : activeTool?.type === 'filter' || activeTool?.type === 'ledLight' || activeTool?.type === 'anubias' || activeTool?.type === 'rasamala' || activeTool?.type === 'lava_rock'
                 ? 'Pasang di sini'
                 : 'Pakai di sini'}
             </div>
@@ -516,7 +545,7 @@ export function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell theme-${rackTheme}`}>
       <HudBar onOpenModal={setActiveModal} />
 
       {globalEvent.eventActive && (globalEvent.eventBanner || globalEvent.eventIncomeMult > 1) && (
@@ -526,6 +555,39 @@ export function App() {
             <b>EVENT:</b> {globalEvent.eventBanner || 'Event Spesial sedang berlangsung!'}
             {globalEvent.eventIncomeMult > 1 && ` • Bonus ${globalEvent.eventIncomeMult}x Koin`}
           </span>
+        </div>
+      )}
+
+      {travelingCollector && (
+        <div className="collector-banner">
+          <div className="offline-text">
+            <Sparkles size={15} color="#065f46" />
+            <span>
+              <b>{travelingCollector.name}</b> mampir!{' '}
+              {travelingCollector.kind === 'offer_egg' ? (
+                <>
+                  Tawarkan <b>Telur {RARITY_LABELS[travelingCollector.guaranteedRarity!]}</b> spesial seharga{' '}
+                  <b>{travelingCollector.costCoins?.toLocaleString('id-ID')} Koin</b> (
+                  {Math.max(1, Math.ceil((travelingCollector.expiresAt - now) / 1000))}d).
+                </>
+              ) : (
+                <>
+                  Mau beli <b>{travelingCollector.fishName}</b> seharga{' '}
+                  <b>{travelingCollector.offerCoins?.toLocaleString('id-ID')} Koin</b> &{' '}
+                  <b>+{travelingCollector.offerPearls} Mutiara</b> (
+                  {Math.max(1, Math.ceil((travelingCollector.expiresAt - now) / 1000))}d)!
+                </>
+              )}
+            </span>
+          </div>
+          <div className="offline-actions">
+            <button className="btn compact emerald" onClick={acceptCollectorOffer}>
+              {travelingCollector.kind === 'offer_egg' ? 'Beli Telur' : 'Jual Sekarang'}
+            </button>
+            <button className="btn-ico sm" aria-label="Tutup" onClick={dismissCollector}>
+              <X size={14} />
+            </button>
+          </div>
         </div>
       )}
 
@@ -702,6 +764,8 @@ export function App() {
         />
       )}
       {activeModal === 'admin' && <AdminModal onClose={() => setActiveModal(null)} />}
+      {activeModal === 'missions' && <MissionsModal onClose={() => setActiveModal(null)} />}
+      {activeModal === 'arena' && <ArenaModal onClose={() => setActiveModal(null)} />}
 
       {(!tutorialCompleted || manualTutorial) && (
         <TutorialModal username={session.username} onFinish={handleFinishTutorial} />

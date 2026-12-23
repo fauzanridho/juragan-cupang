@@ -14,8 +14,10 @@ import {
   Flame,
   User,
   Shield,
+  ScrollText,
+  Trophy,
 } from 'lucide-react';
-import { WEATHER_CATALOG } from '../data/catalog';
+import { getTodayDateKey, WEATHER_CATALOG } from '../data/catalog';
 import { getFishIncomePerSec } from '../engine/economy';
 import { useGameStore } from '../store/useGameStore';
 import { WeatherType } from '../types/game';
@@ -28,6 +30,8 @@ export type ActiveModal =
   | 'settings'
   | 'auth'
   | 'admin'
+  | 'missions'
+  | 'arena'
   | null;
 
 interface HudBarProps {
@@ -50,7 +54,12 @@ export const HudBar: React.FC<HudBarProps> = ({ onOpenModal }) => {
   const activeWeather = useGameStore((s) => s.activeWeather);
   const globalEvent = useGameStore((s) => s.globalEvent);
   const session = useGameStore((s) => s.session);
+  const dailyOrders = useGameStore((s) => s.dailyOrders ?? []);
+  const lastCheckInDate = useGameStore((s) => s.lastCheckInDate ?? '');
   const harvestAll = useGameStore((s) => s.harvestAll);
+  const hasMissionAlert =
+    lastCheckInDate !== getTodayDateKey() ||
+    dailyOrders.some((o) => !o.claimed && o.progress >= o.target);
 
   const now = Date.now();
   const eventMult = globalEvent.eventActive ? globalEvent.eventIncomeMult : 1;
@@ -87,6 +96,23 @@ export const HudBar: React.FC<HudBarProps> = ({ onOpenModal }) => {
           </div>
 
           <div className="mobile-mute" style={{ gap: 5 }}>
+            <button
+              className="btn-ico sm mission-btn"
+              title="Misi & Absen Harian"
+              aria-label="Misi"
+              onClick={() => onOpenModal('missions')}
+            >
+              <ScrollText size={15} />
+              {hasMissionAlert && <span className="notif-dot" />}
+            </button>
+            <button
+              className="btn-ico sm"
+              title="Arena Kontes & Ensiklopedia"
+              aria-label="Arena"
+              onClick={() => onOpenModal('arena')}
+            >
+              <Trophy size={15} color="#b45309" />
+            </button>
             {session?.role === 'admin' && (
               <button
                 className="btn-ico sm admin-btn"
@@ -153,6 +179,21 @@ export const HudBar: React.FC<HudBarProps> = ({ onOpenModal }) => {
           </button>
           <button className="btn compact" onClick={() => onOpenModal('market')}>
             <ArrowLeftRight size={14} /> Pasar
+          </button>
+          <button
+            className="btn compact mission-btn"
+            title="Pesanan Harian & Absen 7 Hari"
+            onClick={() => onOpenModal('missions')}
+          >
+            <ScrollText size={14} /> Misi
+            {hasMissionAlert && <span className="notif-dot" />}
+          </button>
+          <button
+            className="btn compact"
+            title="Kontes Mingguan, Leaderboard & Ensiklopedia"
+            onClick={() => onOpenModal('arena')}
+          >
+            <Trophy size={14} color="#b45309" /> Arena
           </button>
           {session?.role === 'admin' && (
             <button

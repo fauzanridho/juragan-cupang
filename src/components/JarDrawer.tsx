@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  DECOR_CATALOG,
   MAX_BREED_COUNT,
   MUTATION_LABELS,
   PATTERN_LABELS,
@@ -55,6 +56,7 @@ export const JarDrawer: React.FC<JarDrawerProps> = ({ onOpenFishShop }) => {
   const listFishOnMarket = useGameStore((s) => s.listFishOnMarket);
   const harvestJar = useGameStore((s) => s.harvestJar);
   const removeJarEquip = useGameStore((s) => s.removeJarEquip);
+  const removeJarDecor = useGameStore((s) => s.removeJarDecor);
   const renameFish = useGameStore((s) => s.renameFish);
 
   const jar = jars.find((j) => j.id === selectedJarId);
@@ -188,7 +190,7 @@ export const JarDrawer: React.FC<JarDrawerProps> = ({ onOpenFishShop }) => {
         </div>
 
         {/* Status bars, active buffs & per-jar equipment (tetap tampil walau toples kosong) */}
-        {((fish && !isEgg) || jar.hasFilter || jar.hasLed) && (
+        {((fish && !isEgg) || jar.hasFilter || jar.hasLed || (jar.decor && jar.decor !== 'none')) && (
           <div className="status-meters">
             {fish && !isEgg && (
               <>
@@ -254,6 +256,16 @@ export const JarDrawer: React.FC<JarDrawerProps> = ({ onOpenFishShop }) => {
                 onClick={() => removeJarEquip(jar.id, 'ledLight')}
               >
                 <Lightbulb size={11} /> LED ×
+              </button>
+            )}
+            {jar.decor && jar.decor !== 'none' && (
+              <button
+                className="chip equip-chip-btn"
+                style={{ background: '#dcfce7', color: '#14532d' }}
+                title="Klik untuk lepas Dekorasi kembali ke Tas"
+                onClick={() => removeJarDecor(jar.id)}
+              >
+                {DECOR_CATALOG[jar.decor].label.split(' ')[1] ?? DECOR_CATALOG[jar.decor].label} ×
               </button>
             )}
           </div>

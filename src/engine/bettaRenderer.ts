@@ -258,6 +258,15 @@ export function renderJarScene(
   drawPlant(ctx, waterLeft + 22, waterBottom - 11, 44, timeMs, 0, isKetapang ? '#4c682f' : '#2f855a');
   drawPlant(ctx, waterRight - 22, waterBottom - 11, 36, timeMs, 1.8, isKetapang ? '#5f7b37' : '#38a169');
 
+  // Dekorasi Toples (Anubias / Kayu Rasamala / Batu Lava)
+  if (jar.decor === 'anubias') {
+    drawAnubiasDecor(ctx, waterLeft + waterW * 0.52, waterBottom - 11, timeMs);
+  } else if (jar.decor === 'rasamala') {
+    drawRasamalaDecor(ctx, waterLeft + waterW * 0.48, waterBottom - 10);
+  } else if (jar.decor === 'lava_rock') {
+    drawLavaRockDecor(ctx, waterLeft + waterW * 0.5, waterBottom - 9);
+  }
+
   // Daun ketapang mengapung
   if (isKetapang) {
     const leafX = waterLeft + waterW * 0.68 + Math.sin(timeMs * 0.001) * 4;
@@ -604,4 +613,82 @@ function getColorHueShift(hex: string): number {
     '#f8fafc': 0,
   };
   return map[hex.toLowerCase()] ?? 0;
+}
+
+function drawAnubiasDecor(ctx: CanvasRenderingContext2D, x: number, y: number, timeMs: number) {
+  ctx.save();
+  const sway = Math.sin(timeMs * 0.0018) * 2.5;
+  const leaves = [
+    { dx: -16, dy: -22, rot: -0.55, rx: 12, ry: 6 },
+    { dx: 14, dy: -24, rot: 0.5, rx: 12, ry: 6 },
+    { dx: -4, dy: -34, rot: -0.1, rx: 11, ry: 6.5 },
+  ];
+  for (const lf of leaves) {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + lf.dx * 0.4, y + lf.dy * 0.5, x + lf.dx + sway, y + lf.dy);
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(x + lf.dx + sway, y + lf.dy);
+    ctx.rotate(lf.rot);
+    ctx.fillStyle = '#15803d';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, lf.rx, lf.ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawRasamalaDecor(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.moveTo(x - 18, y);
+  ctx.quadraticCurveTo(x - 4, y - 22, x + 22, y - 34);
+  ctx.moveTo(x - 2, y - 16);
+  ctx.quadraticCurveTo(x - 12, y - 28, x - 20, y - 38);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#7c4a21';
+  ctx.lineWidth = 5.5;
+  ctx.beginPath();
+  ctx.moveTo(x - 18, y);
+  ctx.quadraticCurveTo(x - 4, y - 22, x + 22, y - 34);
+  ctx.moveTo(x - 2, y - 16);
+  ctx.quadraticCurveTo(x - 12, y - 28, x - 20, y - 38);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawLavaRockDecor(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  ctx.save();
+  ctx.fillStyle = '#573d36';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x - 24, y + 2);
+  ctx.lineTo(x - 16, y - 18);
+  ctx.lineTo(x + 2, y - 24);
+  ctx.lineTo(x + 18, y - 14);
+  ctx.lineTo(x + 24, y + 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#3b2722';
+  ctx.beginPath();
+  ctx.arc(x - 6, y - 10, 2.2, 0, Math.PI * 2);
+  ctx.arc(x + 8, y - 8, 2.5, 0, Math.PI * 2);
+  ctx.arc(x + 1, y - 16, 1.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 }

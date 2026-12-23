@@ -9,6 +9,9 @@ import {
   ShoppingBag,
   Wrench,
   X,
+  Leaf,
+  TreePine,
+  Mountain,
 } from 'lucide-react';
 import {
   CARE_COSTS,
@@ -30,6 +33,9 @@ export type EquippedTool =
   | { type: 'ketapang' }
   | { type: 'filter' }
   | { type: 'ledLight' }
+  | { type: 'anubias' }
+  | { type: 'rasamala' }
+  | { type: 'lava_rock' }
   | { type: 'water' }
   | { type: 'flare' }
   | { type: 'fish'; fishId: string }
@@ -55,6 +61,12 @@ export function getToolLabel(tool: EquippedTool, storedFishName?: string): strin
       return 'Filter';
     case 'ledLight':
       return 'Lampu LED';
+    case 'anubias':
+      return 'Anubias';
+    case 'rasamala':
+      return 'Rasamala';
+    case 'lava_rock':
+      return 'Batu Lava';
     case 'water':
       return 'Ganti Air';
     case 'flare':
@@ -162,7 +174,7 @@ export const TasHud: React.FC<TasHudProps> = ({
               <span>
                 {equippedTool.type === 'fish'
                   ? 'Taruh'
-                  : equippedTool.type === 'filter' || equippedTool.type === 'ledLight'
+                  : equippedTool.type === 'filter' || equippedTool.type === 'ledLight' || equippedTool.type === 'anubias' || equippedTool.type === 'rasamala' || equippedTool.type === 'lava_rock'
                   ? 'Pasang'
                   : 'Pakai'}
                 : <b>{getToolLabel(equippedTool, activeFishName)}</b>
@@ -265,6 +277,57 @@ export const TasHud: React.FC<TasHudProps> = ({
                   <img src="/assets/icon_led.png" alt="LED" className="hotbar-img" />
                   <span className="hotbar-label">LED</span>
                   <span className="hotbar-qty">×{inventory.ledLight}</span>
+                </button>
+              )}
+
+              {inventory.anubias > 0 && (
+                <button
+                  className={`hotbar-slot ${isSameTool(equippedTool, { type: 'anubias' }) ? 'equipped' : ''}`}
+                  draggable
+                  onDragStart={(e) => startDrag(e, { type: 'anubias' })}
+                  onDragEnd={endDrag}
+                  onClick={() => toggleTool({ type: 'anubias' })}
+                  title="Tanaman Anubias (Air awet +20%) — pasang di toples"
+                >
+                  <span className="hotbar-ico teal">
+                    <Leaf size={18} color="#15803d" />
+                  </span>
+                  <span className="hotbar-label">Anubias</span>
+                  <span className="hotbar-qty">×{inventory.anubias}</span>
+                </button>
+              )}
+
+              {inventory.rasamala > 0 && (
+                <button
+                  className={`hotbar-slot ${isSameTool(equippedTool, { type: 'rasamala' }) ? 'equipped' : ''}`}
+                  draggable
+                  onDragStart={(e) => startDrag(e, { type: 'rasamala' })}
+                  onDragEnd={endDrag}
+                  onClick={() => toggleTool({ type: 'rasamala' })}
+                  title="Kayu Rasamala (+12% Koin/dtk) — pasang di toples"
+                >
+                  <span className="hotbar-ico amber">
+                    <TreePine size={18} color="#7c4a21" />
+                  </span>
+                  <span className="hotbar-label">Rasamala</span>
+                  <span className="hotbar-qty">×{inventory.rasamala}</span>
+                </button>
+              )}
+
+              {inventory.lava_rock > 0 && (
+                <button
+                  className={`hotbar-slot ${isSameTool(equippedTool, { type: 'lava_rock' }) ? 'equipped' : ''}`}
+                  draggable
+                  onDragStart={(e) => startDrag(e, { type: 'lava_rock' })}
+                  onDragEnd={endDrag}
+                  onClick={() => toggleTool({ type: 'lava_rock' })}
+                  title="Batu Lava (+15% Busa & +6% Koin) — pasang di toples"
+                >
+                  <span className="hotbar-ico gold">
+                    <Mountain size={18} color="#573d36" />
+                  </span>
+                  <span className="hotbar-label">Batu Lava</span>
+                  <span className="hotbar-qty">×{inventory.lava_rock}</span>
                 </button>
               )}
 

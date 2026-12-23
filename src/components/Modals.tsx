@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   CARE_COSTS,
+  DECOR_CATALOG,
   getBreedCost,
   getNextSlotCost,
   getRerollCost,
@@ -28,8 +29,20 @@ import {
   Sparkles,
   Check,
   LayoutGrid,
+  Leaf,
+  TreePine,
+  Mountain,
+  Users,
+  Tag,
 } from 'lucide-react';
-import { Rarity } from '../types/game';
+import { getMarketPriceBand } from '../engine/economy';
+import {
+  cancelLiveMarketListing,
+  createLiveMarketListing,
+  fetchLiveMarketListings,
+  purchaseLiveMarketListing,
+} from '../services/cloudService';
+import { LiveMarketListing, Rarity } from '../types/game';
 import { FishThumb } from './FishThumb';
 
 interface ModalProps {
@@ -171,6 +184,7 @@ export const EquipShopModal: React.FC<ModalProps> = ({ onClose }) => {
   const buyConsumable = useGameStore((s) => s.buyConsumable);
   const buyUpgrade = useGameStore((s) => s.buyUpgrade);
   const buyNextSlot = useGameStore((s) => s.buyNextSlot);
+  const buyDecor = useGameStore((s) => s.buyDecor);
 
   const nextSlotCost = getNextSlotCost(unlockedSlots);
 
@@ -294,6 +308,57 @@ export const EquipShopModal: React.FC<ModalProps> = ({ onClose }) => {
             </div>
             <button className="btn compact emerald full" onClick={() => buyUpgrade('ledLight')}>
               <CoinPrice value={UPGRADE_COSTS.ledLight} />
+            </button>
+          </div>
+        </div>
+
+        <div className="section-label">Dekorasi Toples (Masuk Tas)</div>
+        <div className="slot-grid">
+          <div className="slot-card">
+            <div className="slot-visual">
+              <span className="icon-badge" style={{ background: '#dcfce7' }}>
+                <Leaf size={20} color="#15803d" />
+              </span>
+              {inventory.anubias > 0 && <span className="qty-badge">×{inventory.anubias}</span>}
+            </div>
+            <div className="slot-info">
+              <div className="slot-name">{DECOR_CATALOG.anubias.label}</div>
+              <div className="slot-meta">{DECOR_CATALOG.anubias.shortEffect}</div>
+            </div>
+            <button className="btn compact emerald full" onClick={() => buyDecor('anubias')}>
+              <CoinPrice value={DECOR_CATALOG.anubias.cost} />
+            </button>
+          </div>
+
+          <div className="slot-card">
+            <div className="slot-visual">
+              <span className="icon-badge amber">
+                <TreePine size={20} color="#7c4a21" />
+              </span>
+              {inventory.rasamala > 0 && <span className="qty-badge">×{inventory.rasamala}</span>}
+            </div>
+            <div className="slot-info">
+              <div className="slot-name">{DECOR_CATALOG.rasamala.label}</div>
+              <div className="slot-meta">{DECOR_CATALOG.rasamala.shortEffect}</div>
+            </div>
+            <button className="btn compact emerald full" onClick={() => buyDecor('rasamala')}>
+              <CoinPrice value={DECOR_CATALOG.rasamala.cost} />
+            </button>
+          </div>
+
+          <div className="slot-card">
+            <div className="slot-visual">
+              <span className="icon-badge" style={{ background: '#e7e5e4' }}>
+                <Mountain size={20} color="#573d36" />
+              </span>
+              {inventory.lava_rock > 0 && <span className="qty-badge">×{inventory.lava_rock}</span>}
+            </div>
+            <div className="slot-info">
+              <div className="slot-name">{DECOR_CATALOG.lava_rock.label}</div>
+              <div className="slot-meta">{DECOR_CATALOG.lava_rock.shortEffect}</div>
+            </div>
+            <button className="btn compact emerald full" onClick={() => buyDecor('lava_rock')}>
+              <CoinPrice value={DECOR_CATALOG.lava_rock.cost} />
             </button>
           </div>
         </div>
@@ -453,59 +518,266 @@ export const BreedingModal: React.FC<ModalProps> = ({ onClose }) => {
 
 export const MarketModal: React.FC<ModalProps> = ({ onClose }) => {
   const listings = useGameStore((s) => s.marketListings).filter((m) => m.status === 'active');
+  const jars = useGameStore((s) => s.jars);
+  const pearls = useGameStore((s) => s.pearls);
+  const session = useGameStore((s) => s.session);
   const buyMarketListing = useGameStore((s) => s.buyMarketListing);
   const cancelMarketListing = useGameStore((s) => s.cancelMarketListing);
+  const receiveLiveMarketFish = useGameStore((s) => s.receiveLiveMarketFish);
+  const removeJarFishForLiveListing = useGameStore((s) => s.removeJarFishForLiveListing);
+  const returnFishToStorage = useGameStore((s) => s.returnFishToStorage);
+  const showToast = useGameStore((s) => s.showToast);
+
+  const [tab, setTab] = useState<'live' | 'npc'>('live');
+  const [liveItems, setLiveItems] = useState<LiveMarketListing[]>([]);
+  const [loadingLive, setLoadingLive] = useState(false);
+  const [sellJarId, setSellJarId] = useState('');
+  const [sellPrice, setSellPrice] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const sellableJars = jars.filter(
+    (j) => j.fish && !j.fish.isListed && !j.fish.isEggPending && !(j.fish.hatchesAt && j.fish.hatchesAt > Date.now())
+  );
+
+  const loadLive = useCallback(async () => {
+    setLoadingLive(true);
+    const rows = await fetchLiveMarketListings();
+    setLiveItems(rows);
+    setLoadingLive(false);
+  }, []);
+
+  useEffect(() => {
+    if (tab === 'live') loadLive();
+  }, [tab, loadLive]);
+
+  useEffect(() => {
+    if (!sellJarId && sellableJars.length > 0) {
+      setSellJarId(sellableJars[0].id);
+    }
+  }, [sellableJars, sellJarId]);
+
+  const selectedSellJar = sellableJars.find((j) => j.id === sellJarId);
+  const selectedBand = selectedSellJar?.fish ? getMarketPriceBand(selectedSellJar.fish) : null;
+
+  const handleCreateLiveListing = async () => {
+    if (!session || !selectedSellJar?.fish || !selectedBand) return;
+    const price = Math.round(Number(sellPrice || selectedBand.fair));
+    if (price < selectedBand.min || price > selectedBand.max) {
+      showToast(`Harga harus di rentang ${selectedBand.min}–${selectedBand.max} Mutiara.`, 'warn');
+      return;
+    }
+    setBusy(true);
+    const fishCopy = { ...selectedSellJar.fish };
+    const res = await createLiveMarketListing(session.id, session.username, fishCopy, price);
+    if (!res.ok) {
+      showToast(`Gagal pasang ke Pasar Live: ${res.error}`, 'warn');
+    } else {
+      removeJarFishForLiveListing(selectedSellJar.id);
+      setSellPrice('');
+      showToast(`${fishCopy.name} dipasang di Pasar Live seharga ${price} Mutiara!`, 'success');
+      await loadLive();
+    }
+    setBusy(false);
+  };
+
+  const handleBuyLive = async (item: LiveMarketListing) => {
+    if (pearls < item.price_pearls) {
+      showToast('Mutiara tidak cukup.', 'warn');
+      return;
+    }
+    setBusy(true);
+    const res = await purchaseLiveMarketListing(item.id);
+    if (!res.ok || !res.fish) {
+      showToast(res.error || 'Gagal membeli ikan.', 'warn');
+    } else {
+      receiveLiveMarketFish(res.fish, item.price_pearls);
+      await loadLive();
+    }
+    setBusy(false);
+  };
+
+  const handleCancelLive = async (item: LiveMarketListing) => {
+    setBusy(true);
+    const res = await cancelLiveMarketListing(item.id);
+    if (!res.ok) {
+      showToast(`Gagal membatalkan: ${res.error}`, 'warn');
+    } else {
+      returnFishToStorage(item.fish_json);
+      showToast(`${item.fish_json.name} ditarik dari Pasar Live dan masuk ke Tas.`, 'info');
+      await loadLive();
+    }
+    setBusy(false);
+  };
 
   return (
     <div className="overlay" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+      <div className="modal" style={{ maxWidth: 660 }} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h2><ArrowLeftRight size={19} color="#235789" /> Pasar Cupang</h2>
+          <h2><ArrowLeftRight size={19} color="#235789" /> Pasar Mutiara</h2>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <span className="mini-muted">Pajak {Math.round(MARKET_TAX_RATE * 100)}%</span>
             <button className="btn-ico" aria-label="Tutup" onClick={onClose}><X size={15} /></button>
           </div>
         </div>
 
-        {listings.length === 0 ? (
-          <div className="mini-muted" style={{ padding: '16px 4px', textAlign: 'center' }}>
-            Belum ada cupang dijual di Pasar.
-          </div>
-        ) : (
-          <div className="slot-grid">
-            {listings.map((m) => (
-              <div
-                className="slot-card"
-                key={m.id}
-                style={{
-                  background: RARITY_BG[m.fish.rarity],
-                  borderColor: RARITY_BORDER[m.fish.rarity],
-                }}
-              >
-                <div className="slot-visual">
-                  <FishThumb fish={m.fish} size={46} />
-                </div>
-                <div className="slot-info">
-                  <div className="slot-name">{m.fish.name}</div>
-                  <div className="slot-meta">
-                    {m.sellerName} • {TAIL_LABELS[m.fish.tail]}
-                  </div>
-                  <div className="slot-meta">
-                    {MUTATION_LABELS[m.fish.mutation]} • {m.fish.breedCount}/{MAX_BREED_COUNT}
-                  </div>
-                </div>
-                {m.isOwnListing ? (
-                  <button className="btn compact danger full" onClick={() => cancelMarketListing(m.id)}>
-                    <X size={13} /> <PearlPrice value={m.pricePearls} />
-                  </button>
-                ) : (
-                  <button className="btn compact primary full" onClick={() => buyMarketListing(m.id)}>
-                    <PearlPrice value={m.pricePearls} />
-                  </button>
-                )}
+        <div className="tab-row">
+          <button
+            className={`tab-btn ${tab === 'live' ? 'active' : ''}`}
+            onClick={() => setTab('live')}
+          >
+            <Users size={13} /> Pasar Live Pemain ({liveItems.length})
+          </button>
+          <button
+            className={`tab-btn ${tab === 'npc' ? 'active' : ''}`}
+            onClick={() => setTab('npc')}
+          >
+            <ArrowLeftRight size={13} /> Pasar Cepat NPC ({listings.length})
+          </button>
+        </div>
+
+        {tab === 'live' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className="admin-card">
+              <div className="admin-row" style={{ justifyContent: 'space-between' }}>
+                <span style={{ fontWeight: 800, fontSize: '0.8rem', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  <Tag size={13} color="#235789" /> Jual Ikan ke Pemain Lain
+                </span>
+                <button className="btn compact" disabled={loadingLive} onClick={loadLive}>
+                  <RefreshCw size={12} /> Segarkan
+                </button>
               </div>
-            ))}
+              {sellableJars.length === 0 ? (
+                <div className="mini-muted">Tidak ada ikan siap jual di rak.</div>
+              ) : (
+                <div className="admin-row">
+                  <select
+                    className="select-input"
+                    value={sellJarId}
+                    onChange={(e) => setSellJarId(e.target.value)}
+                  >
+                    {sellableJars.map((j) => (
+                      <option key={j.id} value={j.id}>
+                        #{j.slotIndex + 1} {j.fish!.name} ({RARITY_LABELS[j.fish!.rarity]})
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    className="number-input"
+                    style={{ maxWidth: 110 }}
+                    type="number"
+                    min={selectedBand?.min ?? 1}
+                    max={selectedBand?.max ?? 999}
+                    placeholder={selectedBand ? `${selectedBand.min}–${selectedBand.max}` : 'Mutiara'}
+                    value={sellPrice}
+                    onChange={(e) => setSellPrice(e.target.value)}
+                  />
+                  <button
+                    className="btn compact emerald"
+                    disabled={busy || !session}
+                    onClick={handleCreateLiveListing}
+                  >
+                    Pasang
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {liveItems.length === 0 ? (
+              <div className="mini-muted" style={{ padding: '14px 4px', textAlign: 'center' }}>
+                Belum ada cupang di Pasar Live pemain. Pasang ikan pertamamu atau cek tab Pasar Cepat NPC!
+              </div>
+            ) : (
+              <div className="slot-grid">
+                {liveItems.map((m) => {
+                  const f = m.fish_json;
+                  const isOwn = session?.id === m.seller_id;
+                  return (
+                    <div
+                      className="slot-card"
+                      key={m.id}
+                      style={{
+                        background: RARITY_BG[f.rarity],
+                        borderColor: RARITY_BORDER[f.rarity],
+                      }}
+                    >
+                      <div className="slot-visual">
+                        <FishThumb fish={f} size={46} />
+                      </div>
+                      <div className="slot-info">
+                        <div className="slot-name">{f.name}</div>
+                        <div className="slot-meta">
+                          {m.seller_name} • {TAIL_LABELS[f.tail]}
+                        </div>
+                        <div className="slot-meta">
+                          {MUTATION_LABELS[f.mutation]} • G{f.generation}
+                        </div>
+                      </div>
+                      {isOwn ? (
+                        <button
+                          className="btn compact danger full"
+                          disabled={busy}
+                          onClick={() => handleCancelLive(m)}
+                        >
+                          <X size={13} /> Tarik (<PearlPrice value={m.price_pearls} />)
+                        </button>
+                      ) : (
+                        <button
+                          className="btn compact primary full"
+                          disabled={busy}
+                          onClick={() => handleBuyLive(m)}
+                        >
+                          <PearlPrice value={m.price_pearls} />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
+        )}
+
+        {tab === 'npc' && (
+          listings.length === 0 ? (
+            <div className="mini-muted" style={{ padding: '16px 4px', textAlign: 'center' }}>
+              Belum ada cupang dijual di Pasar NPC.
+            </div>
+          ) : (
+            <div className="slot-grid">
+              {listings.map((m) => (
+                <div
+                  className="slot-card"
+                  key={m.id}
+                  style={{
+                    background: RARITY_BG[m.fish.rarity],
+                    borderColor: RARITY_BORDER[m.fish.rarity],
+                  }}
+                >
+                  <div className="slot-visual">
+                    <FishThumb fish={m.fish} size={46} />
+                  </div>
+                  <div className="slot-info">
+                    <div className="slot-name">{m.fish.name}</div>
+                    <div className="slot-meta">
+                      {m.sellerName} • {TAIL_LABELS[m.fish.tail]}
+                    </div>
+                    <div className="slot-meta">
+                      {MUTATION_LABELS[m.fish.mutation]} • {m.fish.breedCount}/{MAX_BREED_COUNT}
+                    </div>
+                  </div>
+                  {m.isOwnListing ? (
+                    <button className="btn compact danger full" onClick={() => cancelMarketListing(m.id)}>
+                      <X size={13} /> <PearlPrice value={m.pricePearls} />
+                    </button>
+                  ) : (
+                    <button className="btn compact primary full" onClick={() => buyMarketListing(m.id)}>
+                      <PearlPrice value={m.pricePearls} />
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )
         )}
       </div>
     </div>
