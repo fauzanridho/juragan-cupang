@@ -17,7 +17,9 @@ import {
   getMarketPriceBand,
 } from '../engine/economy';
 import { useGameStore } from '../store/useGameStore';
+import { formatCompactId, formatRateId } from '../utils/format';
 import { FishThumb } from './FishThumb';
+import { FishCardModal } from './FishCardModal';
 import {
   X,
   Droplet,
@@ -31,6 +33,7 @@ import {
   Wind,
   Lightbulb,
   Pencil,
+  Share2,
 } from 'lucide-react';
 
 function fmtTime(ms: number): string {
@@ -50,6 +53,7 @@ export const JarDrawer: React.FC<JarDrawerProps> = ({ onOpenFishShop }) => {
   const collectionCount = useGameStore((s) => s.collectionLog.length);
   const activeWeather = useGameStore((s) => s.activeWeather);
   const globalEvent = useGameStore((s) => s.globalEvent);
+  const shopLevel = useGameStore((s) => s.shopLevel ?? 1);
   const selectJar = useGameStore((s) => s.selectJar);
   const sellFish = useGameStore((s) => s.sellFish);
   const storeFish = useGameStore((s) => s.storeFish);
@@ -65,6 +69,7 @@ export const JarDrawer: React.FC<JarDrawerProps> = ({ onOpenFishShop }) => {
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
   const [confirmSell, setConfirmSell] = useState(false);
+  const [showFishCard, setShowFishCard] = useState(false);
 
   useEffect(() => {
     setEditingName(false);
@@ -74,7 +79,7 @@ export const JarDrawer: React.FC<JarDrawerProps> = ({ onOpenFishShop }) => {
 
   useEffect(() => {
     if (!confirmSell) return;
-    const t = setTimeout(() => setConfirmSell(false), 3500);
+    const t = setTimeout(() => setConfirmSell(false), 10000);
     return () => clearTimeout(t);
   }, [confirmSell]);
 
@@ -92,7 +97,8 @@ export const JarDrawer: React.FC<JarDrawerProps> = ({ onOpenFishShop }) => {
     collectionCount,
     now,
     activeWeather.type,
-    globalEvent.eventActive ? globalEvent.eventIncomeMult : 1
+    globalEvent.eventActive ? globalEvent.eventIncomeMult : 1,
+    shopLevel
   );
   const sellVal = fish ? getFishSellValue(fish) : null;
   const band = fish ? getMarketPriceBand(fish) : null;
@@ -170,7 +176,7 @@ export const JarDrawer: React.FC<JarDrawerProps> = ({ onOpenFishShop }) => {
                   {RARITY_LABELS[fish.rarity]}
                 </span>
               )}
-              {fish && !isEgg && <span className="drawer-rate">+{rate.toFixed(1)}/d</span>}
+              {fish && !isEgg && <span className="drawer-rate">+{formatRateId(rate)}/d</span>}
             </div>
             {fish ? (
               isEgg ? (
@@ -282,11 +288,11 @@ export const JarDrawer: React.FC<JarDrawerProps> = ({ onOpenFishShop }) => {
               {!isEgg && Math.floor(jar.bubbleBank) > 0 && (
                 <button
                   className="act-btn amber"
-                  title="Panen Koin"
+                  title={`Panen +${Math.floor(jar.bubbleBank).toLocaleString('id-ID')} Koin`}
                   onClick={() => harvestJar(jar.id)}
                 >
                   <Coins size={14} />
-                  <span>+{Math.floor(jar.bubbleBank)}</span>
+                  <span>+{formatCompactId(Math.floor(jar.bubbleBank))}</span>
                 </button>
               )}
               <button
@@ -300,39 +306,49 @@ export const JarDrawer: React.FC<JarDrawerProps> = ({ onOpenFishShop }) => {
               </button>
               {!isEgg && (
                 <>
-                  <button
-                    className="act-btn danger"
-                    title={
-                      confirmSell
-                        ? 'Klik sekali lagi untuk konfirmasi jual'
-                        : `Jual ikan (${sellVal?.coins}${sellVal?.pearls ? ` + ${sellVal.pearls} Mutiara` : ''})`
-                    }
-                    aria-label="Jual"
-                    disabled={fish.isListed}
-                    onClick={() => {
-                      if (!confirmSell) {
-                        setConfirmSell(true);
-                      } else {
-                        setConfirmSell(false);
-                        sellFish(jar.id);
-                      }
-                    }}
-                  >
-                    {confirmSell ? (
-                      <span>Yakin?</span>
-                    ) : (
-                      <>
-                        <Coins size={13} />
-                        <span>{sellVal?.coins}</span>
-                        {sellVal?.pearls ? (
-                          <>
-                            <Sparkles size={11} />
-                            <span>{sellVal.pearls}</span>
-                          </>
-                        ) : null}
-                      </>
-                    )}
-                  </button>
+                  {confirmSell ? (
+                    <div className="sell-confirm-group">
+                      <button
+                        className="act-btn danger"
+                        title="Konfirmasi jual ikan sekarang"
+                        aria-label="Konfirmasi Jual"
+                        disabled={fish.isListed}
+                        onClick={() => {
+                          setConfirmSell(false);
+                          sellFish(jar.id);
+                        }}
+                      >
+                        <Check size={13} />
+                        <span>Yakin Jual</span>
+                      </button>
+                      <button
+                        className="act-btn"
+                        title="Batalkan penjualan"
+                        aria-label="Batal Jual"
+                        onClick={() => setConfirmSell(false)}
+                      >
+                        <X size={13} />
+                        <span>Batal</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      className="act-btn danger"
+                      title={`Jual ikan (${sellVal?.coins.toLocaleString('id-ID')}${sellVal?.pearls ? ` + ${sellVal.pearls} Mutiara` : ''})`}
+                      aria-label="Jual"
+                      disabled={fish.isListed}
+                      onClick={() => setConfirmSell(true)}
+                    >
+                      <Coins size={13} />
+                      <span>{formatCompactId(sellVal?.coins ?? 0)}</span>
+                      {sellVal?.pearls ? (
+                        <>
+                          <Sparkles size={11} />
+                          <span>{formatCompactId(sellVal.pearls)}</span>
+                        </>
+                      ) : null}
+                    </button>
+                  )}
                   {band && !fish.isListed && (
                     <button
                       className={`act-btn ${showMarketInput ? 'primary' : ''}`}
@@ -343,6 +359,14 @@ export const JarDrawer: React.FC<JarDrawerProps> = ({ onOpenFishShop }) => {
                       <Tag size={14} />
                     </button>
                   )}
+                  <button
+                    className="act-btn"
+                    title="Kartu Pamer Cupang (Unduh / Bagikan)"
+                    aria-label="Kartu Pamer"
+                    onClick={() => setShowFishCard(true)}
+                  >
+                    <Share2 size={14} />
+                  </button>
                 </>
               )}
             </>
@@ -352,6 +376,14 @@ export const JarDrawer: React.FC<JarDrawerProps> = ({ onOpenFishShop }) => {
           </button>
         </div>
       </div>
+
+      {showFishCard && fish && !isEgg && (
+        <FishCardModal
+          fish={fish}
+          incomePerSec={rate}
+          onClose={() => setShowFishCard(false)}
+        />
+      )}
 
       {showMarketInput && fish && !isEgg && band && !fish.isListed && (
         <div className="status-market-bar">
@@ -380,6 +412,17 @@ export const JarDrawer: React.FC<JarDrawerProps> = ({ onOpenFishShop }) => {
             }}
           >
             <Check size={14} />
+          </button>
+          <button
+            className="btn-ico sm"
+            title="Batal pasang ke Pasar"
+            aria-label="Batal Listing"
+            onClick={() => {
+              setListPrice('');
+              setShowMarketInput(false);
+            }}
+          >
+            <X size={14} />
           </button>
         </div>
       )}

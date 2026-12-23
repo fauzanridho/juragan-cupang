@@ -1,11 +1,13 @@
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'mythic';
 export type Stage = 'fry' | 'juvenile' | 'adult';
-export type TailType = 'plakat' | 'halfmoon' | 'crowntail' | 'rosetail';
-export type PatternType = 'solid' | 'koi' | 'marble' | 'galaxy';
+export type TailType = 'plakat' | 'halfmoon' | 'crowntail' | 'rosetail' | 'dumbo';
+export type PatternType = 'solid' | 'koi' | 'marble' | 'galaxy' | 'avatar';
 export type MutationType = 'normal' | 'iridescent' | 'albino' | 'biolum';
 export type WeatherType = 'sunny' | 'rain' | 'full_moon' | 'golden_hour';
 export type JarDecorType = 'none' | 'anubias' | 'rasamala' | 'lava_rock';
 export type RackThemeId = 'teak' | 'bamboo' | 'aquascape' | 'sultan';
+export type ShopLevel = 1 | 2 | 3;
+export type LimitedEquipKey = 'jentik' | 'ketapang' | 'filter' | 'ledLight' | 'anubias' | 'rasamala' | 'lava_rock';
 
 export interface ActiveWeather {
   type: WeatherType;
@@ -96,10 +98,31 @@ export interface Inventory {
 export interface ShopStockItem {
   id: string;
   kind: 'egg' | 'fish';
+  eggVariant?: 'regular' | 'nusantara';
   label: string;
   costCoins: number;
   fishPreview?: Omit<Fish, 'id' | 'createdAt' | 'breedCount' | 'inMuseum' | 'isListed'>;
+  maxStock?: number;
+  remainingStock?: number;
   sold: boolean;
+}
+
+export interface AssistantState {
+  autoHarvestUntil: number;
+  autoWaterUntil: number;
+}
+
+export interface PlayerShowcase {
+  id: string;
+  username: string;
+  title?: string | null;
+  shop_level: number;
+  likes_count: number;
+  trophies: number;
+  collection_count: number;
+  unlocked_slots: number;
+  rack_theme: RackThemeId;
+  jars: Jar[];
 }
 
 export interface MarketListing {
@@ -175,6 +198,9 @@ export interface ContestEntryRow {
 export interface LeaderboardEntry {
   id: string;
   username: string;
+  title?: string | null;
+  shop_level?: number;
+  likes_count?: number;
   coins: number;
   pearls: number;
   unlocked_slots: number;
@@ -226,5 +252,16 @@ export interface GameStateData {
   rackTheme?: RackThemeId;
   trophies?: number;
   contestSubmission?: ContestSubmission | null;
+  eggPityCounter?: number;
+  equipRestockAt?: number;
+  equipStockRemaining?: Partial<Record<LimitedEquipKey, number>>;
+  shopLevel?: ShopLevel;
+  assistant?: AssistantState;
+  claimedAchievements?: string[];
+  equippedTitle?: string | null;
+  totalHarvestedCoins?: number;
+  totalBredCount?: number;
+  visitedTodayDate?: string;
+  visitedTodayIds?: string[];
   lastSavedAt: number;
 }

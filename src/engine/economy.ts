@@ -6,10 +6,11 @@ import {
   PRICE_BAND_MAX,
   PRICE_BAND_MIN,
   SELL_VALUE_COINS,
+  SHOP_LEVELS,
   STAGE_MULT,
   WEATHER_CATALOG,
 } from '../data/catalog';
-import { Fish, Jar, TankUpgrades, WeatherType } from '../types/game';
+import { Fish, Jar, ShopLevel, TankUpgrades, WeatherType } from '../types/game';
 
 export function getCollectionBonusMult(collectionCount: number): number {
   return 1 + collectionCount * 0.03; // +3% pasif per varian unik di Buku Koleksi
@@ -26,7 +27,8 @@ export function getFishIncomePerSec(
   collectionCount: number,
   now = Date.now(),
   weather: WeatherType = 'sunny',
-  eventMult = 1
+  eventMult = 1,
+  shopLevel: ShopLevel = 1
 ): number {
   if (!fish || fish.inMuseum || fish.isListed || fish.isEggPending) return 0;
   if (fish.hatchesAt && fish.hatchesAt > now) return 0;
@@ -52,6 +54,7 @@ export function getFishIncomePerSec(
   const collectionBonus = getCollectionBonusMult(collectionCount);
   const weatherBonus = WEATHER_CATALOG[weather]?.incomeMult ?? 1.0;
   const globalEventBonus = Math.max(1, eventMult);
+  const shopLevelBonus = SHOP_LEVELS[shopLevel]?.incomeBonusMult ?? 1.0;
 
   return (
     base *
@@ -63,7 +66,8 @@ export function getFishIncomePerSec(
     decorIncomeBonus *
     collectionBonus *
     weatherBonus *
-    globalEventBonus
+    globalEventBonus *
+    shopLevelBonus
   );
 }
 
@@ -74,9 +78,10 @@ export function getJarBubbleCap(
   collectionCount: number,
   now = Date.now(),
   weather: WeatherType = 'sunny',
-  eventMult = 1
+  eventMult = 1,
+  shopLevel: ShopLevel = 1
 ): number {
-  const rate = getFishIncomePerSec(jar, fish, upgrades, collectionCount, now, weather, eventMult);
+  const rate = getFishIncomePerSec(jar, fish, upgrades, collectionCount, now, weather, eventMult, shopLevel);
   const capMult = jar.decor === 'lava_rock' ? 1.15 : 1.0;
   return Math.max(40, Math.round(rate * BUBBLE_CAP_SECONDS * capMult));
 }

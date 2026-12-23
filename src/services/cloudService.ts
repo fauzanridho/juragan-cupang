@@ -6,6 +6,7 @@ import {
   GlobalEventConfig,
   LeaderboardEntry,
   LiveMarketListing,
+  PlayerShowcase,
   UserSession,
   WeatherType,
 } from '../types/game';
@@ -160,7 +161,7 @@ export async function saveCloudSave(
   );
   if (error) return { ok: false, error: error.message };
 
-  // Sinkronkan statistik publik ke profiles untuk Leaderboard Global
+  // Sinkronkan statistik publik ke profiles untuk Leaderboard Global & Kunjungan
   supabase
     .from('profiles')
     .update({
@@ -169,6 +170,8 @@ export async function saveCloudSave(
       unlocked_slots: state.unlockedSlots,
       collection_count: state.collectionLog?.length ?? 1,
       trophies: state.trophies ?? 0,
+      title: state.equippedTitle ?? null,
+      shop_level: state.shopLevel ?? 1,
       updated_at: nowIso,
     })
     .eq('id', userId)
@@ -264,6 +267,10 @@ export interface AdminPlayerRow {
   id: string;
   username: string;
   role: 'player' | 'admin';
+  coins?: number;
+  shop_level?: number;
+  trophies?: number;
+  collection_count?: number;
   updated_at: string;
 }
 
@@ -276,9 +283,9 @@ export async function fetchAdminPlayers(): Promise<{
   }
   const { data, count, error } = await supabase
     .from('profiles')
-    .select('id, username, role, updated_at', { count: 'exact' })
+    .select('id, username, role, coins, shop_level, trophies, collection_count, updated_at', { count: 'exact' })
     .order('updated_at', { ascending: false })
-    .limit(12);
+    .limit(15);
 
   if (error || !data) {
     return { players: [], totalCount: 0 };
@@ -289,19 +296,42 @@ export async function fetchAdminPlayers(): Promise<{
   };
 }
 
-// === Beta 1.1: Leaderboard Global ===
+// === Beta 1.1 & 1.2: Leaderboard Global ===
 export async function fetchLeaderboard(
   sortBy: 'coins' | 'collection_count' | 'trophies' = 'coins'
 ): Promise<LeaderboardEntry[]> {
   if (!isSupabaseConfigured || !supabase) return [];
   const { data, error } = await supabase
     .from('profiles')
-    .select('id, username, coins, pearls, unlocked_slots, collection_count, trophies')
+    .select('id, username, title, shop_level, likes_count, coins, pearls, unlocked_slots, collection_count, trophies')
     .order(sortBy, { ascending: false })
     .limit(15);
 
   if (error || !data) return [];
   return data as LeaderboardEntry[];
+}
+
+// === Beta 1.2: Kunjungan Rak Juragan Lain ===
+export async function fetchPlayerShowcase(targetUserId: string): Promise<PlayerShowcase | null> {
+  if (!isSupabaseConfigured || !supabase) return null;
+  const { data, error } = await supabase.rpc('get_player_showcase', {
+    target_user_id: targetUserId,
+  });
+  if (error || !data) return null;
+  return data as PlayerShowcase;
+}
+
+export async function likePlayerShop(
+  targetUserId: string
+): Promise<{ ok: boolean; likesCount?: number; error?: string }> {
+  if (!isSupabaseConfigured || !supabase) return { ok: false, error: 'Offline' };
+  const { data, error } = await supabase.rpc('like_player_shop', {
+    target_user_id: targetUserId,
+  });
+  if (error || !data) return { ok: false, error: error?.message || 'Gagal memberi like.' };
+  const res = data as { ok: boolean; likes_count?: number; error?: string };
+  if (!res.ok) return { ok: false, error: res.error || 'Gagal memberi like.' };
+  return { ok: true, likesCount: res.likes_count };
 }
 
 // === Beta 1.1: Kontes Cupang Mingguan ===

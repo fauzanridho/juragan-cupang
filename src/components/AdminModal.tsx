@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Ban,
   CloudRain,
+  Coins,
   Egg,
   Flame,
   Megaphone,
@@ -11,27 +13,47 @@ import {
   RefreshCw,
   RotateCcw,
   Shield,
+  Sliders,
   Sparkles,
+  Store,
   Sun,
   Trash2,
+  UserCheck,
   Users,
   X,
   Zap,
 } from 'lucide-react';
-import { MUTATION_LABELS, RARITY_LABELS, WEATHER_CATALOG } from '../data/catalog';
+import {
+  EGG_PITY_THRESHOLD,
+  MAX_SLOTS,
+  MUTATION_LABELS,
+  RACK_THEMES,
+  RARITY_LABELS,
+  SHOP_LEVELS,
+  WEATHER_CATALOG,
+} from '../data/catalog';
 import {
   AdminPlayerRow,
   fetchAdminPlayers,
+  saveCloudSave,
   updateGlobalEventConfig,
 } from '../services/cloudService';
 import { useGameStore } from '../store/useGameStore';
-import { EventShopItem, MutationType, Rarity, WeatherType } from '../types/game';
+import {
+  EventShopItem,
+  MutationType,
+  RackThemeId,
+  Rarity,
+  ShopLevel,
+  WeatherType,
+} from '../types/game';
+import { formatCompactId } from '../utils/format';
 
 interface AdminModalProps {
   onClose: () => void;
 }
 
-type AdminTab = 'weather' | 'event' | 'shop' | 'players';
+type AdminTab = 'weather' | 'event' | 'shop' | 'state' | 'players';
 
 const WEATHER_OPTIONS: { type: WeatherType; icon: React.ReactNode }[] = [
   { type: 'sunny', icon: <Sun size={15} /> },
@@ -65,7 +87,21 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
   const session = useGameStore((s) => s.session);
   const globalEvent = useGameStore((s) => s.globalEvent);
   const activeWeather = useGameStore((s) => s.activeWeather);
+  const coins = useGameStore((s) => s.coins);
+  const pearls = useGameStore((s) => s.pearls);
+  const unlockedSlots = useGameStore((s) => s.unlockedSlots);
+  const trophies = useGameStore((s) => s.trophies ?? 0);
+  const shopLevel = (useGameStore((s) => s.shopLevel ?? 1) as ShopLevel);
+  const eggPityCounter = useGameStore((s) => s.eggPityCounter ?? 0);
+  const loginStreak = useGameStore((s) => s.loginStreak ?? 0);
+  const rackTheme = (useGameStore((s) => s.rackTheme ?? 'teak') as RackThemeId);
+  const assistant = useGameStore((s) => s.assistant ?? { autoHarvestUntil: 0, autoWaterUntil: 0 });
   const applyGlobalEvent = useGameStore((s) => s.applyGlobalEvent);
+  const adminPatchState = useGameStore((s) => s.adminPatchState);
+  const adminForceRestock = useGameStore((s) => s.adminForceRestock);
+  const adminSpawnMiniEvent = useGameStore((s) => s.adminSpawnMiniEvent);
+  const adminResetDailyOrders = useGameStore((s) => s.adminResetDailyOrders);
+  const getSerializableState = useGameStore((s) => s.getSerializableState);
   const showToast = useGameStore((s) => s.showToast);
 
   const [tab, setTab] = useState<AdminTab>('weather');
@@ -83,9 +119,30 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
   const [eggMutation, setEggMutation] = useState<MutationType>('normal');
   const [saving, setSaving] = useState(false);
 
+  // State controls draft
+  const [draftCoins, setDraftCoins] = useState(Math.floor(coins));
+  const [draftPearls, setDraftPearls] = useState(Math.floor(pearls));
+  const [draftSlots, setDraftSlots] = useState(unlockedSlots);
+  const [draftTrophies, setDraftTrophies] = useState(trophies);
+  const [draftShopLevel, setDraftShopLevel] = useState<ShopLevel>(shopLevel);
+  const [draftPity, setDraftPity] = useState(eggPityCounter);
+  const [draftStreak, setDraftStreak] = useState(loginStreak);
+  const [draftTheme, setDraftTheme] = useState<RackThemeId>(rackTheme);
+
   const [players, setPlayers] = useState<AdminPlayerRow[]>([]);
   const [totalPlayers, setTotalPlayers] = useState<number | null>(null);
   const [loadingPlayers, setLoadingPlayers] = useState(false);
+
+  useEffect(() => {
+    setDraftCoins(Math.floor(coins));
+    setDraftPearls(Math.floor(pearls));
+    setDraftSlots(unlockedSlots);
+    setDraftTrophies(trophies);
+    setDraftShopLevel(shopLevel);
+    setDraftPity(eggPityCounter);
+    setDraftStreak(loginStreak);
+    setDraftTheme(rackTheme);
+  }, [coins, pearls, unlockedSlots, trophies, shopLevel, eggPityCounter, loginStreak, rackTheme]);
 
   const loadPlayers = useCallback(async () => {
     setLoadingPlayers(true);
@@ -114,6 +171,12 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
       </div>
     );
   }
+
+  const syncCloudNow = () => {
+    if (session?.mode === 'supabase') {
+      saveCloudSave(session.id, getSerializableState());
+    }
+  };
 
   const pushConfig = async (
     nextWeatherType: WeatherType,
@@ -150,7 +213,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
     setSaving(false);
   };
 
-  const applyPreset = (preset: 'rain_mut' | 'moon_2x' | 'golden_3x' | 'reset') => {
+  const applyPreset = (preset: 'rain_mut' | 'moon_2x' | 'golden_3x' | 'nusantara_5x' | 'cancel_event' | 'reset') => {
     const now = Date.now();
     if (preset === 'rain_mut') {
       pushConfig(
@@ -185,6 +248,28 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
         eventShopItems,
         'Preset Golden Hour 3× aktif selama 15 menit!'
       );
+    } else if (preset === 'nusantara_5x') {
+      pushConfig(
+        'full_moon',
+        now + 30 * 60_000,
+        'admin',
+        true,
+        'Festival Seri Nusantara! Bonus Koin 5× + peluang mutasi Dumbo & Avatar melonjak!',
+        5,
+        eventShopItems,
+        'Festival Seri Nusantara 5× aktif!'
+      );
+    } else if (preset === 'cancel_event') {
+      pushConfig(
+        activeWeather.type,
+        activeWeather.endsAt,
+        activeWeather.startedBy ?? 'auto',
+        false,
+        eventBanner,
+        1,
+        eventShopItems,
+        'Event global dibatalkan! Bonus kembali ke normal (1×).'
+      );
     } else {
       pushConfig(
         'sunny',
@@ -193,8 +278,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
         false,
         '',
         1,
-        eventShopItems,
-        'Cuaca & Event dikembalikan ke mode normal.'
+        eventShopItems.map((i) => ({ ...i, active: false })),
+        'Semua Event, Banner, Telur Event & Cuaca direset ke normal.'
       );
     }
   };
@@ -225,6 +310,33 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
       eventActive
         ? `Event global aktif (${eventIncomeMult}× Koin)!`
         : 'Event global dinonaktifkan.'
+    );
+  };
+
+  const handleCancelEvent = () => {
+    pushConfig(
+      activeWeather.type,
+      activeWeather.endsAt,
+      activeWeather.startedBy ?? 'auto',
+      false,
+      eventBanner,
+      1,
+      eventShopItems,
+      'Event global dihentikan (Cancel Event).'
+    );
+  };
+
+  const handleResetEvent = () => {
+    const now = Date.now();
+    pushConfig(
+      'sunny',
+      now + 5 * 60_000,
+      'auto',
+      false,
+      '',
+      1,
+      eventShopItems,
+      'Event, Banner & Cuaca direset ke default.'
     );
   };
 
@@ -282,8 +394,89 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
     );
   };
 
+  const handlePauseAllEggs = () => {
+    if (eventShopItems.length === 0) return;
+    pushConfig(
+      activeWeather.type,
+      activeWeather.endsAt,
+      activeWeather.startedBy ?? 'auto',
+      eventActive,
+      eventBanner,
+      eventIncomeMult,
+      eventShopItems.map((i) => ({ ...i, active: false })),
+      'Semua Telur Event dijeda sementara.'
+    );
+  };
+
+  const handleClearAllEggs = () => {
+    if (eventShopItems.length === 0) return;
+    pushConfig(
+      activeWeather.type,
+      activeWeather.endsAt,
+      activeWeather.startedBy ?? 'auto',
+      eventActive,
+      eventBanner,
+      eventIncomeMult,
+      [],
+      'Semua Telur Event dihapus dari Toko.'
+    );
+  };
+
+  const handleSaveStatePatch = () => {
+    adminPatchState({
+      coins: draftCoins,
+      pearls: draftPearls,
+      unlockedSlots: draftSlots,
+      trophies: draftTrophies,
+      shopLevel: draftShopLevel,
+      eggPityCounter: draftPity,
+      loginStreak: draftStreak,
+      rackTheme: draftTheme,
+    });
+    syncCloudNow();
+    showToast('State akun diperbarui & disinkronkan ke Cloud!', 'success');
+  };
+
+  const quickAdjustCoins = (delta: number) => {
+    const next = Math.max(0, Math.floor(coins) + delta);
+    adminPatchState({ coins: next });
+    syncCloudNow();
+    showToast(`Koin diatur ke ${formatCompactId(next)}.`, 'success');
+  };
+
+  const quickAdjustPearls = (delta: number) => {
+    const next = Math.max(0, Math.floor(pearls) + delta);
+    adminPatchState({ pearls: next });
+    syncCloudNow();
+    showToast(`Mutiara diatur ke ${formatCompactId(next)}.`, 'success');
+  };
+
+  const toggleAdminAssistant = (mode: 'harvest' | 'water' | 'off') => {
+    const now = Date.now();
+    if (mode === 'off') {
+      adminPatchState({ assistant: { autoHarvestUntil: 0, autoWaterUntil: 0 } });
+      syncCloudNow();
+      showToast('Asisten Kang Ujang dinonaktifkan.', 'info');
+      return;
+    }
+    const next = {
+      autoHarvestUntil:
+        mode === 'harvest'
+          ? Math.max(now, assistant.autoHarvestUntil) + 30 * 60_000
+          : assistant.autoHarvestUntil,
+      autoWaterUntil:
+        mode === 'water'
+          ? Math.max(now, assistant.autoWaterUntil) + 30 * 60_000
+          : assistant.autoWaterUntil,
+    };
+    adminPatchState({ assistant: next });
+    syncCloudNow();
+    showToast(`Kang Ujang ${mode === 'harvest' ? 'Auto-Panen' : 'Auto-Air'} +30m aktif!`, 'success');
+  };
+
   const activeWeatherMeta = WEATHER_CATALOG[activeWeather.type];
   const activeEggCount = eventShopItems.filter((e) => e.active).length;
+  const now = Date.now();
 
   return (
     <div className="overlay" onClick={onClose}>
@@ -320,7 +513,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
               {globalEvent.eventActive ? `${globalEvent.eventIncomeMult}× Koin` : 'Normal (1×)'}
             </span>
             <span className="admin-kpi-sub">
-              {globalEvent.eventActive ? 'Sedang berlangsung' : 'Tidak ada event'}
+              {globalEvent.eventActive ? 'Manual / Tanpa batas' : 'Tidak ada event'}
             </span>
           </div>
           <div className="admin-kpi">
@@ -333,7 +526,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
           <div className="admin-kpi">
             <span className="admin-kpi-label">Pemain</span>
             <span className="admin-kpi-val">
-              {totalPlayers !== null ? totalPlayers.toLocaleString('id-ID') : '...'}
+              {totalPlayers !== null ? formatCompactId(totalPlayers) : '...'}
             </span>
             <span className="admin-kpi-sub">Akun terdaftar</span>
           </div>
@@ -361,6 +554,13 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
             onClick={() => setTab('shop')}
           >
             <Egg size={13} /> Toko Event ({eventShopItems.length})
+          </button>
+          <button
+            type="button"
+            className={`tab-btn ${tab === 'state' ? 'active' : ''}`}
+            onClick={() => setTab('state')}
+          >
+            <Sliders size={13} /> Kontrol State
           </button>
           <button
             type="button"
@@ -413,14 +613,36 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
               </button>
               <button
                 type="button"
+                className="admin-preset-btn"
+                disabled={saving}
+                onClick={() => applyPreset('nusantara_5x')}
+              >
+                <span className="admin-preset-head">
+                  <Sparkles size={14} color="#9333ea" /> Festival Nusantara 5×
+                </span>
+                <span className="admin-preset-sub">30m • Purnama + Koin 5×</span>
+              </button>
+              <button
+                type="button"
+                className="admin-preset-btn reset"
+                disabled={saving || !globalEvent.eventActive}
+                onClick={() => applyPreset('cancel_event')}
+              >
+                <span className="admin-preset-head">
+                  <Ban size={14} color="#b8442a" /> Batalkan Event
+                </span>
+                <span className="admin-preset-sub">Matikan event aktif & multiplier 1×</span>
+              </button>
+              <button
+                type="button"
                 className="admin-preset-btn reset"
                 disabled={saving}
                 onClick={() => applyPreset('reset')}
               >
                 <span className="admin-preset-head">
-                  <RotateCcw size={14} color="#b8442a" /> Reset Normal
+                  <RotateCcw size={14} color="#b8442a" /> Reset Semua
                 </span>
-                <span className="admin-preset-sub">Cerah Auto • Matikan Event</span>
+                <span className="admin-preset-sub">Cerah Auto • Hapus Banner & Jeda Telur</span>
               </button>
             </div>
 
@@ -455,6 +677,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
                   <option value={15}>Durasi 15 menit</option>
                   <option value={30}>Durasi 30 menit</option>
                   <option value={60}>Durasi 60 menit</option>
+                  <option value={120}>Durasi 2 jam</option>
                 </select>
                 <button className="btn compact primary" disabled={saving} onClick={handleApplyWeather}>
                   Terapkan Cuaca ke Semua Pemain
@@ -487,6 +710,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
                   <option value={1.5}>Koin 1,5×</option>
                   <option value={2}>Koin 2×</option>
                   <option value={3}>Koin 3×</option>
+                  <option value={5}>Koin 5×</option>
+                  <option value={10}>Koin 10×</option>
                 </select>
               </div>
 
@@ -501,6 +726,10 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
                 />
               </label>
 
+              <div className="mini-muted">
+                Event tanpa batas waktu akan terus aktif hingga kamu klik <b>Batalkan Event</b> atau <b>Reset Event</b>.
+              </div>
+
               <div className="section-label" style={{ margin: '2px 0 0' }}>
                 Pratinjau Banner di Layar Pemain
               </div>
@@ -512,7 +741,25 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
                 </span>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <div className="admin-row" style={{ justifyContent: 'space-between', marginTop: 4 }}>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn compact danger"
+                    disabled={saving || !globalEvent.eventActive}
+                    onClick={handleCancelEvent}
+                  >
+                    <Ban size={13} /> Batalkan Event
+                  </button>
+                  <button
+                    type="button"
+                    className="btn compact"
+                    disabled={saving}
+                    onClick={handleResetEvent}
+                  >
+                    <RotateCcw size={13} /> Reset Event
+                  </button>
+                </div>
                 <button className="btn compact emerald" disabled={saving} onClick={handleSaveEventBanner}>
                   <Sparkles size={13} /> Simpan & Publikasikan
                 </button>
@@ -567,9 +814,21 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
                   ))}
                 </select>
               </div>
-              <button className="btn compact amber" disabled={saving} onClick={handleAddEventEgg}>
-                <Plus size={14} /> Tambah ke Toko Telur
-              </button>
+              <div className="admin-row" style={{ justifyContent: 'space-between' }}>
+                <button className="btn compact amber" disabled={saving} onClick={handleAddEventEgg}>
+                  <Plus size={14} /> Tambah ke Toko Telur
+                </button>
+                {eventShopItems.length > 0 && (
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    <button className="btn compact" disabled={saving} onClick={handlePauseAllEggs}>
+                      <Pause size={12} /> Jeda Semua
+                    </button>
+                    <button className="btn compact danger" disabled={saving} onClick={handleClearAllEggs}>
+                      <Trash2 size={12} /> Hapus Semua
+                    </button>
+                  </div>
+                )}
+              </div>
 
               {eventShopItems.length > 0 ? (
                 <div className="admin-egg-list">
@@ -588,7 +847,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
                         <span className="mini-muted">
                           {RARITY_LABELS[item.guaranteedRarity]}
                           {item.forcedMutation ? ` • ${MUTATION_LABELS[item.forcedMutation]}` : ''} •{' '}
-                          {item.costCoins.toLocaleString('id-ID')} Koin
+                          {formatCompactId(item.costCoins)} Koin
                         </span>
                       </div>
                       <div style={{ display: 'flex', gap: 5 }}>
@@ -621,7 +880,183 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
           </div>
         )}
 
-        {/* TAB 4: PEMAIN */}
+        {/* TAB 4: KONTROL STATE (SEMUA STATE BETA 1.1 & 1.2) */}
+        {tab === 'state' && (
+          <div className="admin-tab-body" style={{ gap: 10 }}>
+            {/* Quick Currency & Progression */}
+            <div className="admin-card">
+              <div className="section-label" style={{ marginTop: 0 }}>
+                <Coins size={12} style={{ verticalAlign: 'middle' }} /> Saldo & Progres Akun
+              </div>
+              <div className="admin-row" style={{ gap: 5 }}>
+                <button className="btn compact amber" onClick={() => quickAdjustCoins(10_000)}>+10 rb</button>
+                <button className="btn compact amber" onClick={() => quickAdjustCoins(100_000)}>+100 rb</button>
+                <button className="btn compact amber" onClick={() => quickAdjustCoins(1_000_000)}>+1 jt</button>
+                <button className="btn compact primary" onClick={() => quickAdjustPearls(25)}>+25 Mutiara</button>
+                <button className="btn compact primary" onClick={() => quickAdjustPearls(100)}>+100 Mutiara</button>
+              </div>
+
+              <div className="admin-egg-form" style={{ marginTop: 4 }}>
+                <label className="welcome-field">
+                  <span>Koin ({formatCompactId(draftCoins)})</span>
+                  <input
+                    className="number-input"
+                    type="number"
+                    min={0}
+                    value={draftCoins}
+                    onChange={(e) => setDraftCoins(Number(e.target.value))}
+                  />
+                </label>
+                <label className="welcome-field">
+                  <span>Mutiara ({formatCompactId(draftPearls)})</span>
+                  <input
+                    className="number-input"
+                    type="number"
+                    min={0}
+                    value={draftPearls}
+                    onChange={(e) => setDraftPearls(Number(e.target.value))}
+                  />
+                </label>
+                <label className="welcome-field">
+                  <span>Slot Toples (2–{MAX_SLOTS})</span>
+                  <input
+                    className="number-input"
+                    type="number"
+                    min={2}
+                    max={MAX_SLOTS}
+                    value={draftSlots}
+                    onChange={(e) => setDraftSlots(Number(e.target.value))}
+                  />
+                </label>
+                <label className="welcome-field">
+                  <span>Piala Kontes</span>
+                  <input
+                    className="number-input"
+                    type="number"
+                    min={0}
+                    value={draftTrophies}
+                    onChange={(e) => setDraftTrophies(Number(e.target.value))}
+                  />
+                </label>
+              </div>
+            </div>
+
+            {/* Beta 1.2 State Controls */}
+            <div className="admin-card">
+              <div className="section-label" style={{ marginTop: 0 }}>
+                <Store size={12} style={{ verticalAlign: 'middle' }} /> Level Toko, Pity, Streak & Tema
+              </div>
+              <div className="admin-egg-form">
+                <label className="welcome-field">
+                  <span>Level Toko</span>
+                  <select
+                    className="select-input"
+                    value={draftShopLevel}
+                    onChange={(e) => setDraftShopLevel(Number(e.target.value) as ShopLevel)}
+                  >
+                    {([1, 2, 3] as ShopLevel[]).map((lvl) => (
+                      <option key={lvl} value={lvl}>
+                        Lv.{lvl} — {SHOP_LEVELS[lvl].name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="welcome-field">
+                  <span>Pity Telur (0–{EGG_PITY_THRESHOLD - 1})</span>
+                  <input
+                    className="number-input"
+                    type="number"
+                    min={0}
+                    max={EGG_PITY_THRESHOLD - 1}
+                    value={draftPity}
+                    onChange={(e) => setDraftPity(Number(e.target.value))}
+                  />
+                </label>
+                <label className="welcome-field">
+                  <span>Absen Streak (0–7)</span>
+                  <input
+                    className="number-input"
+                    type="number"
+                    min={0}
+                    max={7}
+                    value={draftStreak}
+                    onChange={(e) => setDraftStreak(Number(e.target.value))}
+                  />
+                </label>
+                <label className="welcome-field">
+                  <span>Tema Rak</span>
+                  <select
+                    className="select-input"
+                    value={draftTheme}
+                    onChange={(e) => setDraftTheme(e.target.value as RackThemeId)}
+                  >
+                    {RACK_THEMES.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>
+                <button className="btn compact emerald" onClick={handleSaveStatePatch}>
+                  <Sparkles size={13} /> Terapkan Perubahan State
+                </button>
+              </div>
+            </div>
+
+            {/* Assistant, Stock Restock & Mini-Events */}
+            <div className="admin-card">
+              <div className="section-label" style={{ marginTop: 0 }}>
+                <UserCheck size={12} style={{ verticalAlign: 'middle' }} /> Asisten, Stok Toko & Mini-Event
+              </div>
+              <div className="mini-muted">
+                Asisten Panen: <b>{now < assistant.autoHarvestUntil ? formatRemain(assistant.autoHarvestUntil) : 'Nonaktif'}</b> •
+                Asisten Air: <b>{now < assistant.autoWaterUntil ? formatRemain(assistant.autoWaterUntil) : 'Nonaktif'}</b>
+              </div>
+              <div className="admin-row" style={{ gap: 6 }}>
+                <button className="btn compact emerald" onClick={() => toggleAdminAssistant('harvest')}>
+                  +30m Auto-Panen
+                </button>
+                <button className="btn compact primary" onClick={() => toggleAdminAssistant('water')}>
+                  +30m Auto-Air
+                </button>
+                <button className="btn compact" onClick={() => toggleAdminAssistant('off')}>
+                  Matikan Asisten
+                </button>
+              </div>
+
+              <div className="admin-row" style={{ gap: 6, marginTop: 4 }}>
+                <button className="btn compact" onClick={() => adminForceRestock('fish')}>
+                  <RefreshCw size={12} /> Restok Toko Ikan
+                </button>
+                <button className="btn compact" onClick={() => adminForceRestock('equip')}>
+                  <RefreshCw size={12} /> Restok Toko Alat
+                </button>
+                <button className="btn compact amber" onClick={() => adminForceRestock('both')}>
+                  <RefreshCw size={12} /> Restok Semua
+                </button>
+              </div>
+
+              <div className="admin-row" style={{ gap: 6, marginTop: 4 }}>
+                <button className="btn compact amber" onClick={() => adminSpawnMiniEvent('golden_bubble')}>
+                  <Sparkles size={12} /> Gelembung Emas
+                </button>
+                <button className="btn compact primary" onClick={() => adminSpawnMiniEvent('collector_egg')}>
+                  Kolektor Telur
+                </button>
+                <button className="btn compact emerald" onClick={() => adminSpawnMiniEvent('collector_buy')}>
+                  Kolektor Pembeli
+                </button>
+                <button className="btn compact" onClick={adminResetDailyOrders}>
+                  <RotateCcw size={12} /> Reset Misi & Absen
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 5: PEMAIN */}
         {tab === 'players' && (
           <div className="admin-tab-body">
             <div className="admin-card">
@@ -642,11 +1077,17 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
                 <div className="admin-player-list">
                   {players.map((p) => (
                     <div className="admin-player-row" key={p.id}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                        <span style={{ fontWeight: 800, fontSize: '0.8rem' }}>{p.username}</span>
-                        <span className={`chip ${p.role === 'admin' ? 'purple' : ''}`}>
-                          {p.role === 'admin' ? 'Admin' : 'Pemain'}
-                        </span>
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <span style={{ fontWeight: 800, fontSize: '0.8rem' }}>{p.username}</span>
+                          <span className={`chip ${p.role === 'admin' ? 'purple' : ''}`}>
+                            {p.role === 'admin' ? 'Admin' : 'Pemain'}
+                          </span>
+                        </div>
+                        <div className="mini-muted">
+                          {formatCompactId(p.coins ?? 0)} Koin • Lv.{p.shop_level ?? 1} •{' '}
+                          {p.collection_count ?? 1} Koleksi • {p.trophies ?? 0} Piala
+                        </div>
                       </div>
                       <span className="mini-muted">{formatDateShort(p.updated_at)}</span>
                     </div>

@@ -43,17 +43,17 @@ const PALETTES: Record<Rarity, { primary: string[]; accent: string[] }> = {
 const TAILS_BY_RARITY: Record<Rarity, TailType[]> = {
   common: ['plakat'],
   uncommon: ['plakat', 'halfmoon', 'crowntail'],
-  rare: ['plakat', 'halfmoon', 'crowntail'],
-  epic: ['halfmoon', 'crowntail', 'rosetail'],
-  mythic: ['halfmoon', 'rosetail'],
+  rare: ['plakat', 'halfmoon', 'crowntail', 'dumbo'],
+  epic: ['halfmoon', 'crowntail', 'rosetail', 'dumbo'],
+  mythic: ['halfmoon', 'rosetail', 'dumbo'],
 };
 
 const PATTERNS_BY_RARITY: Record<Rarity, PatternType[]> = {
   common: ['solid'],
   uncommon: ['solid', 'marble'],
-  rare: ['koi', 'marble'],
-  epic: ['koi', 'galaxy'],
-  mythic: ['galaxy', 'koi'],
+  rare: ['koi', 'marble', 'avatar'],
+  epic: ['koi', 'galaxy', 'avatar'],
+  mythic: ['galaxy', 'koi', 'avatar'],
 };
 
 function pick<T>(arr: T[]): T {
@@ -89,19 +89,41 @@ export function createFish(opts?: {
   mutationBonus?: number;
   generation?: number;
   name?: string;
+  variant?: 'regular' | 'nusantara';
+  guaranteedPity?: boolean;
 }): Fish {
-  const rarity = opts?.rarity ?? rollRarity();
+  let rarity: Rarity = opts?.rarity ?? rollRarity();
+  if (opts?.guaranteedPity && (rarity === 'common' || rarity === 'uncommon' || rarity === 'rare')) {
+    rarity = Math.random() < 0.25 ? 'mythic' : 'epic';
+  } else if (opts?.variant === 'nusantara' && (rarity === 'common' || rarity === 'uncommon')) {
+    rarity = Math.random() < 0.3 ? 'epic' : 'rare';
+  }
   const palette = PALETTES[rarity];
   const stage: Stage = opts?.isEgg || opts?.isEggPending ? 'fry' : opts?.stage ?? 'juvenile';
-  const mutation = rollMutation((opts?.isEgg || opts?.isEggPending ? 5 : 0) + (opts?.mutationBonus ?? 0));
+  let mutation = rollMutation(
+    (opts?.isEgg || opts?.isEggPending ? 5 : 0) +
+      (opts?.variant === 'nusantara' ? 14 : 0) +
+      (opts?.mutationBonus ?? 0)
+  );
+  if (opts?.guaranteedPity && mutation === 'normal') {
+    mutation = pick(['iridescent', 'albino', 'biolum']);
+  }
+  const tail: TailType =
+    opts?.variant === 'nusantara' && Math.random() < 0.55
+      ? 'dumbo'
+      : pick(TAILS_BY_RARITY[rarity]);
+  const pattern: PatternType =
+    opts?.variant === 'nusantara' && Math.random() < 0.55
+      ? 'avatar'
+      : pick(PATTERNS_BY_RARITY[rarity]);
   const now = Date.now();
 
   return {
     id: uid('fish'),
     name: opts?.name ?? pick(FISH_NAMES),
     rarity,
-    tail: pick(TAILS_BY_RARITY[rarity]),
-    pattern: pick(PATTERNS_BY_RARITY[rarity]),
+    tail,
+    pattern,
     mutation,
     primaryColor: mutation === 'albino' ? '#f8fafc' : pick(palette.primary),
     accentColor: mutation === 'albino' ? '#fb7185' : pick(palette.accent),

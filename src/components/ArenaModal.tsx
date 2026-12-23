@@ -4,6 +4,8 @@ import {
   BookOpen,
   Coins,
   Crown,
+  Eye,
+  Heart,
   Lock,
   Palette,
   RefreshCw,
@@ -20,6 +22,7 @@ import {
   RARITY_BORDER,
   RARITY_LABELS,
   RARITY_ORDER,
+  SHOP_LEVELS,
   TAIL_LABELS,
 } from '../data/catalog';
 import {
@@ -27,15 +30,17 @@ import {
   fetchLeaderboard,
 } from '../services/cloudService';
 import { useGameStore } from '../store/useGameStore';
-import { ContestEntryRow, LeaderboardEntry, PatternType, TailType } from '../types/game';
+import { ContestEntryRow, LeaderboardEntry, PatternType, ShopLevel, TailType } from '../types/game';
+import { formatCompactId } from '../utils/format';
 import { FishThumb } from './FishThumb';
+import { VisitModal } from './VisitModal';
 
 interface ArenaModalProps {
   onClose: () => void;
 }
 
-const ALL_TAILS: TailType[] = ['plakat', 'halfmoon', 'crowntail', 'rosetail'];
-const ALL_PATTERNS: PatternType[] = ['solid', 'koi', 'marble', 'galaxy'];
+const ALL_TAILS: TailType[] = ['plakat', 'halfmoon', 'crowntail', 'rosetail', 'dumbo'];
+const ALL_PATTERNS: PatternType[] = ['solid', 'koi', 'marble', 'galaxy', 'avatar'];
 
 export const ArenaModal: React.FC<ArenaModalProps> = ({ onClose }) => {
   const jars = useGameStore((s) => s.jars);
@@ -53,6 +58,7 @@ export const ArenaModal: React.FC<ArenaModalProps> = ({ onClose }) => {
   const [lbSort, setLbSort] = useState<'coins' | 'collection_count' | 'trophies'>('coins');
   const [lbRows, setLbRows] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(false);
+  const [visitTarget, setVisitTarget] = useState<{ id: string; username: string } | null>(null);
 
   const weekKey = getCurrentWeekKey();
   const theme = getCurrentContestTheme();
@@ -220,7 +226,18 @@ export const ArenaModal: React.FC<ArenaModalProps> = ({ onClose }) => {
                           </div>
                         </div>
                       </div>
-                      <span className="chip amber">{row.score} pts</span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                        <span className="chip amber">{row.score} pts</span>
+                        {session?.id !== row.user_id && (
+                          <button
+                            className="btn compact"
+                            title={`Kunjungi rak ${row.username}`}
+                            onClick={() => setVisitTarget({ id: row.user_id, username: row.username })}
+                          >
+                            <Eye size={12} /> Kunjungi
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -260,7 +277,7 @@ export const ArenaModal: React.FC<ArenaModalProps> = ({ onClose }) => {
 
             {lbRows.length === 0 ? (
               <div className="mini-muted">
-                Belum ada data leaderboard. Pastikan migrasi SQL Beta 1.1 sudah dijalankan.
+                Belum ada data leaderboard. Pastikan migrasi SQL Beta 1.1 & 1.2 sudah dijalankan.
               </div>
             ) : (
               <div className="admin-player-list">
@@ -271,26 +288,53 @@ export const ArenaModal: React.FC<ArenaModalProps> = ({ onClose }) => {
                         #{idx + 1}
                       </span>
                       <div>
-                        <div style={{ fontWeight: 800, fontSize: '0.82rem' }}>
-                          {row.username}{' '}
+                        <div
+                          style={{
+                            fontWeight: 800,
+                            fontSize: '0.82rem',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 5,
+                            flexWrap: 'wrap',
+                          }}
+                        >
+                          <span>{row.username}</span>
+                          {row.title && <span className="title-badge">{row.title}</span>}
                           {session?.id === row.id && <span className="chip">Kamu</span>}
                         </div>
                         <div className="mini-muted">
+                          {SHOP_LEVELS[(row.shop_level ?? 1) as ShopLevel]?.name ?? 'Lapak Teras'} •{' '}
                           {row.unlocked_slots} Toples • {row.collection_count} Koleksi • {row.trophies} Piala
+                          {(row.likes_count ?? 0) > 0 && (
+                            <span style={{ marginLeft: 5, display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+                              • <Heart size={10} fill="#e11d48" color="#e11d48" /> {row.likes_count}
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
-                    <span className="chip amber">
-                      {lbSort === 'coins' ? (
-                        <>
-                          <Coins size={10} /> {Number(row.coins).toLocaleString('id-ID')}
-                        </>
-                      ) : lbSort === 'collection_count' ? (
-                        `${row.collection_count} Varian`
-                      ) : (
-                        `${row.trophies} Piala`
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                      <span className="chip amber">
+                        {lbSort === 'coins' ? (
+                          <span title={`${Number(row.coins).toLocaleString('id-ID')} Koin`} style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                            <Coins size={10} /> {formatCompactId(Number(row.coins))}
+                          </span>
+                        ) : lbSort === 'collection_count' ? (
+                          `${row.collection_count} Varian`
+                        ) : (
+                          `${row.trophies} Piala`
+                        )}
+                      </span>
+                      {session?.id !== row.id && (
+                        <button
+                          className="btn compact"
+                          title={`Kunjungi rak ${row.username}`}
+                          onClick={() => setVisitTarget({ id: row.id, username: row.username })}
+                        >
+                          <Eye size={12} /> Kunjungi
+                        </button>
                       )}
-                    </span>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -371,7 +415,7 @@ export const ArenaModal: React.FC<ArenaModalProps> = ({ onClose }) => {
                         {discovered ? TAIL_LABELS[tail] : '???'}
                       </div>
                       <div className="slot-meta">
-                        {RARITY_LABELS[r]} • {foundPatterns.length}/4 pola
+                        {RARITY_LABELS[r]} • {foundPatterns.length}/{ALL_PATTERNS.length} pola
                       </div>
                     </div>
                   );
@@ -381,6 +425,14 @@ export const ArenaModal: React.FC<ArenaModalProps> = ({ onClose }) => {
           </div>
         )}
       </div>
+
+      {visitTarget && (
+        <VisitModal
+          targetUserId={visitTarget.id}
+          targetUsername={visitTarget.username}
+          onClose={() => setVisitTarget(null)}
+        />
+      )}
     </div>
   );
 };

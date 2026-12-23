@@ -25,6 +25,7 @@ import {
 import { getFishSellValue } from '../engine/economy';
 import { useGameStore } from '../store/useGameStore';
 import { Rarity } from '../types/game';
+import { formatCompactId } from '../utils/format';
 import { FishThumb } from './FishThumb';
 
 export type EquippedTool =
@@ -88,7 +89,7 @@ export const TasHud: React.FC<TasHudProps> = ({
 
   useEffect(() => {
     if (!confirmSellId) return;
-    const t = setTimeout(() => setConfirmSellId(null), 3500);
+    const t = setTimeout(() => setConfirmSellId(null), 10000);
     return () => clearTimeout(t);
   }, [confirmSellId]);
 
@@ -402,32 +403,44 @@ export const TasHud: React.FC<TasHudProps> = ({
                     >
                       <FishThumb fish={f} isEgg={isEgg} size={32} />
                       <span className="hotbar-label">{f.name}</span>
-                      <button
-                        className="fish-sell-mini"
-                        title={
-                          confirmSellId === f.id
-                            ? 'Klik sekali lagi untuk jual'
-                            : `Jual ${f.name} (${sellVal.coins} Koin)`
-                        }
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (confirmSellId !== f.id) {
+                      {confirmSellId === f.id ? (
+                        <div className="fish-sell-confirm-row">
+                          <button
+                            className="fish-sell-mini"
+                            title={`Konfirmasi jual ${f.name}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setConfirmSellId(null);
+                              if (active) onSelectTool(null);
+                              sellStoredFish(f.id);
+                            }}
+                          >
+                            Jual
+                          </button>
+                          <button
+                            className="fish-sell-cancel"
+                            title="Batalkan jual"
+                            aria-label="Batal jual"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setConfirmSellId(null);
+                            }}
+                          >
+                            <X size={9} />
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          className="fish-sell-mini"
+                          title={`Jual ${f.name} (${sellVal.coins.toLocaleString('id-ID')} Koin)`}
+                          onClick={(e) => {
+                            e.stopPropagation();
                             setConfirmSellId(f.id);
-                            return;
-                          }
-                          setConfirmSellId(null);
-                          if (active) onSelectTool(null);
-                          sellStoredFish(f.id);
-                        }}
-                      >
-                        {confirmSellId === f.id ? (
-                          'Yakin?'
-                        ) : (
-                          <>
-                            <Coins size={9} /> {sellVal.coins}
-                          </>
-                        )}
-                      </button>
+                          }}
+                        >
+                          <Coins size={9} /> {formatCompactId(sellVal.coins)}
+                        </button>
+                      )}
                     </div>
                   );
                 })}

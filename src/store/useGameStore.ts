@@ -12,8 +12,14 @@ import {
   triggerJarSparkles,
 } from '../engine/bettaRenderer';
 import {
+  ACHIEVEMENTS_CATALOG,
+  ASSISTANT_SERVICES,
   CARE_COSTS,
+  createFreshEquipStock,
   EGG_HATCH_MS,
+  EGG_PITY_THRESHOLD,
+  EQUIP_MAX_STOCK,
+  EQUIP_RESTOCK_MS,
   FLARE_DURATION_MS,
   getBreedCost,
   getNextSlotCost,
@@ -23,6 +29,7 @@ import {
   MARKET_TAX_RATE,
   MAX_BREED_COUNT,
   MAX_SLOTS,
+  SHOP_LEVELS,
   SHOP_RESTOCK_MS,
   UPGRADE_COSTS,
   DECOR_CATALOG,
@@ -34,6 +41,7 @@ import {
   WEATHER_CATALOG,
   WEATHER_DURATION_MS,
 } from '../data/catalog';
+import { getAchievementProgress } from '../engine/achievements';
 import {
   getFishIncomePerSec,
   getFishSellValue,
@@ -43,8 +51,10 @@ import {
 import { breedFish, createFish, getCollectionKey, uid } from '../engine/genetics';
 import { DEFAULT_GLOBAL_EVENT, submitContestEntryCloud } from '../services/cloudService';
 import { loadLocalSave, saveLocalSave } from '../services/storageAdapter';
+import { formatCompactId } from '../utils/format';
 import {
   ActiveWeather,
+  AssistantState,
   ContestSubmission,
   DailyOrder,
   DailyOrderType,
@@ -55,8 +65,10 @@ import {
   Inventory,
   Jar,
   JarDecorType,
+  LimitedEquipKey,
   MarketListing,
   RackThemeId,
+  ShopLevel,
   ShopStockItem,
   TankUpgrades,
   TravelingCollectorEvent,
@@ -131,6 +143,25 @@ interface GameStore extends GameStateData {
   receiveLiveMarketFish: (fish: Fish, pricePearls: number) => boolean;
   removeJarFishForLiveListing: (jarId: string) => Fish | null;
   returnFishToStorage: (fish: Fish) => void;
+  upgradeShopLevel: () => boolean;
+  hireAssistant: (service: 'autoHarvest' | 'autoWater') => boolean;
+  claimAchievement: (achievementId: string) => boolean;
+  equipTitle: (title: string | null) => void;
+  recordSocialVisit: (targetUserId: string, targetUsername: string) => boolean;
+  adminPatchState: (patch: {
+    coins?: number;
+    pearls?: number;
+    trophies?: number;
+    shopLevel?: ShopLevel;
+    eggPityCounter?: number;
+    loginStreak?: number;
+    rackTheme?: RackThemeId;
+    unlockedSlots?: number;
+    assistant?: AssistantState;
+  }) => void;
+  adminForceRestock: (target: 'fish' | 'equip' | 'both') => void;
+  adminSpawnMiniEvent: (kind: 'golden_bubble' | 'collector_egg' | 'collector_buy') => void;
+  adminResetDailyOrders: () => void;
   resetGame: () => void;
 }
 
@@ -301,8 +332,21 @@ function generateShopStock(): ShopStockItem[] {
     {
       id: uid('shop'),
       kind: 'egg',
+      eggVariant: 'regular',
       label: 'Telur Cupang Acak',
       costCoins: CARE_COSTS.eggRegular,
+      maxStock: 5,
+      remainingStock: 5,
+      sold: false,
+    },
+    {
+      id: uid('shop'),
+      kind: 'egg',
+      eggVariant: 'nusantara',
+      label: 'Telur Seri Nusantara',
+      costCoins: CARE_COSTS.eggNusantara,
+      maxStock: 3,
+      remainingStock: 3,
       sold: false,
     },
     {
@@ -310,6 +354,8 @@ function generateShopStock(): ShopStockItem[] {
       kind: 'fish',
       label: `${f1.name} (${f1.rarity})`,
       costCoins: costMap[f1.rarity],
+      maxStock: 2,
+      remainingStock: 2,
       fishPreview: {
         name: f1.name,
         rarity: f1.rarity,
@@ -329,6 +375,8 @@ function generateShopStock(): ShopStockItem[] {
       kind: 'fish',
       label: `${f2.name} (${f2.rarity})`,
       costCoins: costMap[f2.rarity],
+      maxStock: 2,
+      remainingStock: 2,
       fishPreview: {
         name: f2.name,
         rarity: f2.rarity,
@@ -348,6 +396,8 @@ function generateShopStock(): ShopStockItem[] {
       kind: 'fish',
       label: `${f3.name} (${f3.rarity})`,
       costCoins: Math.round(costMap[f3.rarity] * 1.35),
+      maxStock: 1,
+      remainingStock: 1,
       fishPreview: {
         name: f3.name,
         rarity: f3.rarity,
@@ -449,6 +499,17 @@ function createInitialData(): GameStateData {
     rackTheme: 'teak',
     trophies: 0,
     contestSubmission: null,
+    eggPityCounter: 0,
+    equipRestockAt: now + EQUIP_RESTOCK_MS,
+    equipStockRemaining: createFreshEquipStock(),
+    shopLevel: 1,
+    assistant: { autoHarvestUntil: 0, autoWaterUntil: 0 },
+    claimedAchievements: [],
+    equippedTitle: null,
+    totalHarvestedCoins: 0,
+    totalBredCount: 0,
+    visitedTodayDate: getTodayDateKey(),
+    visitedTodayIds: [],
     lastSavedAt: now,
   };
 }
@@ -481,10 +542,11 @@ function hydrateInitialState(): { data: GameStateData; offlineSummary: OfflineSu
   const storedFish: Fish[] = [...(saved.storedFish ?? []), ...migratedFromMuseum];
   let totalOfflineAdded = 0;
 
+  const shopLvl: ShopLevel = saved.shopLevel === 2 || saved.shopLevel === 3 ? saved.shopLevel : 1;
   const jars = saved.jars.map((jar) => {
     if (!jar.fish) return { ...jar, lastTickAt: now };
-    const rate = getFishIncomePerSec(jar, jar.fish, saved.tankUpgrades, collectionCount, now, 'sunny');
-    const cap = getJarBubbleCap(jar, jar.fish, saved.tankUpgrades, collectionCount, now, 'sunny');
+    const rate = getFishIncomePerSec(jar, jar.fish, saved.tankUpgrades, collectionCount, now, 'sunny', 1, shopLvl);
+    const cap = getJarBubbleCap(jar, jar.fish, saved.tankUpgrades, collectionCount, now, 'sunny', 1, shopLvl);
     const nextBank = Math.min(cap, jar.bubbleBank + rate * elapsedSec * 0.5);
     totalOfflineAdded += Math.max(0, nextBank - jar.bubbleBank);
     return {
@@ -551,6 +613,25 @@ function hydrateInitialState(): { data: GameStateData; offlineSummary: OfflineSu
       trophies: saved.trophies ?? 0,
       contestSubmission:
         saved.contestSubmission?.weekKey === getCurrentWeekKey() ? saved.contestSubmission : null,
+      eggPityCounter: saved.eggPityCounter ?? 0,
+      equipRestockAt:
+        saved.equipRestockAt && saved.equipRestockAt > now
+          ? saved.equipRestockAt
+          : now + EQUIP_RESTOCK_MS,
+      equipStockRemaining:
+        saved.equipRestockAt && saved.equipRestockAt > now && saved.equipStockRemaining
+          ? { ...createFreshEquipStock(), ...saved.equipStockRemaining }
+          : createFreshEquipStock(),
+      shopLevel: shopLvl,
+      assistant: saved.assistant ?? { autoHarvestUntil: 0, autoWaterUntil: 0 },
+      claimedAchievements: saved.claimedAchievements ?? [],
+      equippedTitle: saved.equippedTitle ?? null,
+      totalHarvestedCoins: saved.totalHarvestedCoins ?? 0,
+      totalBredCount: saved.totalBredCount ?? 0,
+      visitedTodayDate:
+        saved.visitedTodayDate === getTodayDateKey() ? saved.visitedTodayDate : getTodayDateKey(),
+      visitedTodayIds:
+        saved.visitedTodayDate === getTodayDateKey() ? (saved.visitedTodayIds ?? []) : [],
       lastSavedAt: now,
     },
     offlineSummary,
@@ -582,6 +663,17 @@ function extractData(state: GameStore): GameStateData {
     rackTheme: state.rackTheme ?? 'teak',
     trophies: state.trophies ?? 0,
     contestSubmission: state.contestSubmission ?? null,
+    eggPityCounter: state.eggPityCounter ?? 0,
+    equipRestockAt: state.equipRestockAt ?? Date.now() + EQUIP_RESTOCK_MS,
+    equipStockRemaining: state.equipStockRemaining ?? createFreshEquipStock(),
+    shopLevel: state.shopLevel ?? 1,
+    assistant: state.assistant ?? { autoHarvestUntil: 0, autoWaterUntil: 0 },
+    claimedAchievements: state.claimedAchievements ?? [],
+    equippedTitle: state.equippedTitle ?? null,
+    totalHarvestedCoins: state.totalHarvestedCoins ?? 0,
+    totalBredCount: state.totalBredCount ?? 0,
+    visitedTodayDate: state.visitedTodayDate ?? getTodayDateKey(),
+    visitedTodayIds: state.visitedTodayIds ?? [],
     lastSavedAt: Date.now(),
   };
 }
@@ -645,6 +737,23 @@ export const useGameStore = create<GameStore>((set, get) => ({
       trophies: saved.trophies ?? 0,
       contestSubmission:
         saved.contestSubmission?.weekKey === getCurrentWeekKey() ? saved.contestSubmission : null,
+      eggPityCounter: saved.eggPityCounter ?? 0,
+      equipRestockAt:
+        saved.equipRestockAt && saved.equipRestockAt > now
+          ? saved.equipRestockAt
+          : now + EQUIP_RESTOCK_MS,
+      equipStockRemaining:
+        saved.equipRestockAt && saved.equipRestockAt > now && saved.equipStockRemaining
+          ? { ...createFreshEquipStock(), ...saved.equipStockRemaining }
+          : createFreshEquipStock(),
+      shopLevel: saved.shopLevel === 2 || saved.shopLevel === 3 ? saved.shopLevel : 1,
+      assistant: saved.assistant ?? { autoHarvestUntil: 0, autoWaterUntil: 0 },
+      claimedAchievements: saved.claimedAchievements ?? [],
+      equippedTitle: saved.equippedTitle ?? null,
+      totalHarvestedCoins: saved.totalHarvestedCoins ?? 0,
+      totalBredCount: saved.totalBredCount ?? 0,
+      visitedTodayDate: saved.visitedTodayDate === today ? saved.visitedTodayDate : today,
+      visitedTodayIds: saved.visitedTodayDate === today ? (saved.visitedTodayIds ?? []) : [],
       lastSavedAt: now,
       jars: saved.jars.map((j) => ({ ...j, lastTickAt: now })),
     };
@@ -789,6 +898,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
     const weatherMeta = WEATHER_CATALOG[nextWeather.type];
     const collectionCount = state.collectionLog.length;
+    const shopLvl: ShopLevel = state.shopLevel ?? 1;
+    const assistant: AssistantState = state.assistant ?? { autoHarvestUntil: 0, autoWaterUntil: 0 };
+    const canAutoHarvest = now < assistant.autoHarvestUntil;
+    const canAutoWater = now < assistant.autoWaterUntil;
+    let autoHarvestedCoins = 0;
 
     // 2. Tick jars
     let updatedJars = state.jars.map((jar) => {
@@ -815,7 +929,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
           collectionCount,
           now,
           nextWeather.type,
-          eventMult
+          eventMult,
+          shopLvl
         );
         const cap = getJarBubbleCap(
           jar,
@@ -824,7 +939,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
           collectionCount,
           now,
           nextWeather.type,
-          eventMult
+          eventMult,
+          shopLvl
         );
         nextBank = Math.min(cap, jar.bubbleBank + rate * deltaSec);
 
@@ -833,6 +949,22 @@ export const useGameStore = create<GameStore>((set, get) => ({
         const weatherWaterFactor = weatherMeta.waterDecayMult;
         nextWater = Math.max(5, jar.water - 0.14 * filterFactor * anubiasFactor * weatherWaterFactor * deltaSec);
         nextHunger = Math.max(5, jar.hunger - 0.18 * deltaSec);
+
+        // Kang Ujang Asisten: Auto-Panen saat busa >= 60% kapasitas
+        if (canAutoHarvest && cap > 0 && nextBank >= cap * 0.6) {
+          const amt = Math.floor(nextBank);
+          if (amt > 0) {
+            autoHarvestedCoins += amt;
+            nextBank -= amt;
+            triggerJarSparkles(jar.id, 4);
+          }
+        }
+
+        // Kang Ujang Asisten: Auto-Ganti Air saat air < 45%
+        if (canAutoWater && nextWater < 45) {
+          nextWater = 100;
+          triggerJarRipple(jar.id);
+        }
 
         if (fish.stage !== 'adult') {
           const boost = now < jar.growthBoostUntil ? 2.2 : 1.0;
@@ -898,12 +1030,19 @@ export const useGameStore = create<GameStore>((set, get) => ({
       marketChanged = true;
     }
 
-    // 4. Shop restock & reroll reset
+    // 4. Shop restock, equip restock & reroll reset
     let nextShopStock = state.shopStock;
     let nextRestockAt = state.shopRestockAt;
     if (now >= state.shopRestockAt) {
       nextShopStock = generateShopStock();
       nextRestockAt = now + SHOP_RESTOCK_MS;
+    }
+
+    let nextEquipStock = state.equipStockRemaining ?? createFreshEquipStock();
+    let nextEquipRestockAt = state.equipRestockAt ?? now + EQUIP_RESTOCK_MS;
+    if (now >= nextEquipRestockAt) {
+      nextEquipStock = createFreshEquipStock();
+      nextEquipRestockAt = now + EQUIP_RESTOCK_MS;
     }
 
     let nextRerollCount = state.rerollCountThisHour;
@@ -930,7 +1069,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
           collectionCount,
           now,
           nextWeather.type,
-          state.globalEvent.eventActive ? state.globalEvent.eventIncomeMult : 1
+          state.globalEvent.eventActive ? state.globalEvent.eventIncomeMult : 1,
+          shopLvl
         );
         nextGolden = {
           jarId: picked.id,
@@ -981,17 +1121,24 @@ export const useGameStore = create<GameStore>((set, get) => ({
     // 4d. Refresh daily orders if midnight crossed
     const todayKey = getTodayDateKey();
     const nextOrderDate = state.dailyOrderDate === todayKey ? state.dailyOrderDate : todayKey;
-    const nextOrders =
+    let nextOrders =
       state.dailyOrderDate === todayKey && state.dailyOrders?.length
         ? state.dailyOrders
         : generateDailyOrders(todayKey);
+    if (autoHarvestedCoins > 0) {
+      nextOrders = advanceOrders(nextOrders, 'harvest', autoHarvestedCoins);
+    }
 
     set({
+      coins: state.coins + autoHarvestedCoins,
+      totalHarvestedCoins: (state.totalHarvestedCoins ?? 0) + autoHarvestedCoins,
       jars: updatedJars,
       pearls: nextPearls,
       marketListings: nextListings,
       shopStock: nextShopStock,
       shopRestockAt: nextRestockAt,
+      equipStockRemaining: nextEquipStock,
+      equipRestockAt: nextEquipRestockAt,
       rerollCountThisHour: nextRerollCount,
       rerollResetAt: nextRerollReset,
       activeWeather: nextWeather,
@@ -1036,6 +1183,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     triggerJarSparkles(jarId, 9);
     set({
       coins: state.coins + amount,
+      totalHarvestedCoins: (state.totalHarvestedCoins ?? 0) + amount,
       dailyOrders: advanceOrders(state.dailyOrders, 'harvest', amount),
       jars: state.jars.map((j) =>
         j.id === jarId ? { ...j, bubbleBank: j.bubbleBank - amount } : j
@@ -1056,14 +1204,38 @@ export const useGameStore = create<GameStore>((set, get) => ({
     });
     if (total <= 0) return 0;
     playCoinHarvest();
-    set({ coins: state.coins + total, jars: updated, offlineSummary: null, dailyOrders: advanceOrders(state.dailyOrders, 'harvest', total) });
-    get().showToast(`Panen +${total.toLocaleString('id-ID')} Koin dari sarang busa!`, 'success');
+    set({
+      coins: state.coins + total,
+      totalHarvestedCoins: (state.totalHarvestedCoins ?? 0) + total,
+      jars: updated,
+      offlineSummary: null,
+      dailyOrders: advanceOrders(state.dailyOrders, 'harvest', total),
+    });
+    get().showToast(`Panen +${formatCompactId(total)} Koin dari sarang busa!`, 'success');
     persist(get());
     return total;
   },
 
   buyConsumable: (item, qty = 1) => {
     const state = get();
+    const labels: Record<'pellet' | 'jentik' | 'ketapang', string> = {
+      pellet: 'Pelet',
+      jentik: 'Jentik Nyamuk',
+      ketapang: 'Daun Ketapang',
+    };
+    const stockMap = state.equipStockRemaining ?? createFreshEquipStock();
+    if (item === 'jentik' || item === 'ketapang') {
+      const rem = stockMap[item] ?? EQUIP_MAX_STOCK[item];
+      if (rem < qty) {
+        get().showToast(
+          rem <= 0
+            ? `Stok ${labels[item]} habis! Tunggu restok Toko Alat.`
+            : `Stok ${labels[item]} tinggal ${rem} sebelum restok.`,
+          'warn'
+        );
+        return false;
+      }
+    }
     const unitCost = CARE_COSTS[item];
     const totalCost = unitCost * qty;
     if (state.coins < totalCost) {
@@ -1071,13 +1243,13 @@ export const useGameStore = create<GameStore>((set, get) => ({
       return false;
     }
     playUpgradeChime();
-    const labels: Record<'pellet' | 'jentik' | 'ketapang', string> = {
-      pellet: 'Pelet',
-      jentik: 'Jentik Nyamuk',
-      ketapang: 'Daun Ketapang',
-    };
+    const nextStock = { ...stockMap };
+    if (item === 'jentik' || item === 'ketapang') {
+      nextStock[item] = Math.max(0, (stockMap[item] ?? EQUIP_MAX_STOCK[item]) - qty);
+    }
     set({
       coins: state.coins - totalCost,
+      equipStockRemaining: nextStock,
       inventory: {
         ...state.inventory,
         [item]: state.inventory[item] + qty,
@@ -1232,7 +1404,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       ),
     });
     get().showToast(
-      `Terjual +${coins.toLocaleString('id-ID')} Koin${pearls > 0 ? ` & +${pearls} Mutiara` : ''}!`,
+      `Terjual +${formatCompactId(coins)} Koin${pearls > 0 ? ` & +${formatCompactId(pearls)} Mutiara` : ''}!`,
       'success'
     );
     persist(get());
@@ -1251,7 +1423,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       storedFish: state.storedFish.filter((f) => f.id !== fishId),
     });
     get().showToast(
-      `${fish.name} terjual +${coins.toLocaleString('id-ID')} Koin${pearls > 0 ? ` & +${pearls} Mutiara` : ''}!`,
+      `${fish.name} terjual +${formatCompactId(coins)} Koin${pearls > 0 ? ` & +${formatCompactId(pearls)} Mutiara` : ''}!`,
       'success'
     );
     persist(get());
@@ -1288,7 +1460,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       isUnhatched
         ? 'Telur disimpan ke Tas (timer menetas dijeda sampai ditaruh di toples).'
         : banked > 0
-        ? `${savedFish.name} disimpan ke Tas (+${banked.toLocaleString('id-ID')} Koin dipanen otomatis)!`
+        ? `${savedFish.name} disimpan ke Tas (+${formatCompactId(banked)} Koin dipanen otomatis)!`
         : `${savedFish.name} disimpan ke Tas!`,
       'success'
     );
@@ -1340,6 +1512,17 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const state = get();
     const cost = UPGRADE_COSTS[upgrade];
     if (upgrade === 'mirror' && state.tankUpgrades.mirror) return false;
+    const stockMap = state.equipStockRemaining ?? createFreshEquipStock();
+    if (upgrade === 'filter' || upgrade === 'ledLight') {
+      const rem = stockMap[upgrade] ?? EQUIP_MAX_STOCK[upgrade];
+      if (rem <= 0) {
+        get().showToast(
+          `Stok ${upgrade === 'filter' ? 'Filter' : 'Lampu LED'} habis! Tunggu restok Toko Alat.`,
+          'warn'
+        );
+        return false;
+      }
+    }
     if (state.coins < cost) {
       get().showToast('Koin tidak cukup untuk membeli alat ini.', 'warn');
       return false;
@@ -1352,8 +1535,13 @@ export const useGameStore = create<GameStore>((set, get) => ({
       });
       get().showToast('Cermin Mini masuk ke Tas! Geser atau pilih ke toples untuk Flaring.', 'success');
     } else {
+      const key = upgrade as LimitedEquipKey;
       set({
         coins: state.coins - cost,
+        equipStockRemaining: {
+          ...stockMap,
+          [key]: Math.max(0, (stockMap[key] ?? EQUIP_MAX_STOCK[key]) - 1),
+        },
         inventory: {
           ...state.inventory,
           [upgrade]: state.inventory[upgrade] + 1,
@@ -1481,6 +1669,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const state = get();
     const item = state.shopStock.find((s) => s.id === itemId && !s.sold);
     if (!item) return false;
+    const rem = item.remainingStock ?? (item.sold ? 0 : 1);
+    if (rem <= 0) {
+      get().showToast('Stok item ini sudah habis! Tunggu restok atau acak ulang.', 'warn');
+      return false;
+    }
     if (state.coins < item.costCoins) {
       get().showToast('Koin tidak cukup.', 'warn');
       return false;
@@ -1489,12 +1682,24 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const emptyJar = state.jars.find((j) => !j.fish);
     const weatherBonus = WEATHER_CATALOG[state.activeWeather.type].mutationBonus;
 
+    let nextPity = state.eggPityCounter ?? 0;
+    let triggeredPity = false;
+    if (item.kind === 'egg') {
+      nextPity += 1;
+      if (nextPity >= EGG_PITY_THRESHOLD) {
+        triggeredPity = true;
+        nextPity = 0;
+      }
+    }
+
     const newFish: Fish =
       item.kind === 'egg'
         ? createFish({
             isEgg: Boolean(emptyJar),
             isEggPending: !emptyJar,
             mutationBonus: weatherBonus,
+            variant: item.eggVariant ?? 'regular',
+            guaranteedPity: triggeredPity,
           })
         : {
             ...item.fishPreview!,
@@ -1510,12 +1715,19 @@ export const useGameStore = create<GameStore>((set, get) => ({
       ? state.collectionLog
       : [...state.collectionLog, key];
 
+    const nextShopStock = state.shopStock.map((s) => {
+      if (s.id !== itemId) return s;
+      const nextRem = Math.max(0, (s.remainingStock ?? 1) - 1);
+      return { ...s, remainingStock: nextRem, sold: nextRem <= 0 };
+    });
+
     playUpgradeChime();
 
     if (emptyJar) {
       set({
         coins: state.coins - item.costCoins,
-        shopStock: state.shopStock.map((s) => (s.id === itemId ? { ...s, sold: true } : s)),
+        eggPityCounter: nextPity,
+        shopStock: nextShopStock,
         collectionLog: nextLog,
         dailyOrders: advanceOrders(state.dailyOrders, 'buy_egg', 1),
         jars: state.jars.map((j) =>
@@ -1523,23 +1735,28 @@ export const useGameStore = create<GameStore>((set, get) => ({
         ),
       });
       get().showToast(
-        item.kind === 'egg'
-          ? `Telur masuk Toples #${emptyJar.slotIndex + 1}! Menetas dalam 30 detik.`
-          : `${newFish.name} masuk ke Toples #${emptyJar.slotIndex + 1}!`,
+        triggeredPity
+          ? `PITY AKTIF! Telur Epik/Mitos + Mutasi masuk Toples #${emptyJar.slotIndex + 1}!`
+          : item.kind === 'egg'
+            ? `${item.label} masuk Toples #${emptyJar.slotIndex + 1}! Menetas dalam 30 detik.`
+            : `${newFish.name} masuk ke Toples #${emptyJar.slotIndex + 1}!`,
         'success'
       );
     } else {
       set({
         coins: state.coins - item.costCoins,
-        shopStock: state.shopStock.map((s) => (s.id === itemId ? { ...s, sold: true } : s)),
+        eggPityCounter: nextPity,
+        shopStock: nextShopStock,
         collectionLog: nextLog,
         dailyOrders: advanceOrders(state.dailyOrders, 'buy_egg', 1),
         storedFish: [newFish, ...state.storedFish],
       });
       get().showToast(
-        item.kind === 'egg'
-          ? 'Toples penuh — Telur disimpan ke Tas (baru menetas saat ditaruh di toples).'
-          : `Toples penuh — ${newFish.name} disimpan ke Tas!`,
+        triggeredPity
+          ? 'PITY AKTIF! Telur Epik/Mitos + Mutasi disimpan ke Tas!'
+          : item.kind === 'egg'
+            ? 'Toples penuh — Telur disimpan ke Tas (baru menetas saat ditaruh di toples).'
+            : `Toples penuh — ${newFish.name} disimpan ke Tas!`,
         'success'
       );
     }
@@ -1630,6 +1847,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     playUpgradeChime();
     set({
       coins: state.coins - cost,
+      totalBredCount: (state.totalBredCount ?? 0) + 1,
       collectionLog: nextLog,
       dailyOrders: advanceOrders(state.dailyOrders, 'breed', 1),
       jars: nextJars,
@@ -1820,12 +2038,13 @@ export const useGameStore = create<GameStore>((set, get) => ({
     triggerJarSparkles(gb.jarId, 16);
     set({
       coins: state.coins + gb.bonusCoins,
+      totalHarvestedCoins: (state.totalHarvestedCoins ?? 0) + gb.bonusCoins,
       pearls: state.pearls + (gb.bonusPearl ? 1 : 0),
       goldenBubble: null,
       dailyOrders: advanceOrders(state.dailyOrders, 'harvest', gb.bonusCoins),
     });
     get().showToast(
-      `Gelembung Emas! +${gb.bonusCoins.toLocaleString('id-ID')} Koin${gb.bonusPearl ? ' & +1 Mutiara!' : '!'}`,
+      `Gelembung Emas! +${formatCompactId(gb.bonusCoins)} Koin${gb.bonusPearl ? ' & +1 Mutiara!' : '!'}`,
       'success'
     );
     persist(get());
@@ -1887,7 +2106,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
         ),
       });
       get().showToast(
-        `${col.name} membeli ${col.fishName} seharga +${col.offerCoins.toLocaleString('id-ID')} Koin & +${col.offerPearls ?? 0} Mutiara!`,
+        `${col.name} membeli ${col.fishName} seharga +${formatCompactId(col.offerCoins)} Koin & +${col.offerPearls ?? 0} Mutiara!`,
         'success'
       );
       persist(get());
@@ -1901,6 +2120,12 @@ export const useGameStore = create<GameStore>((set, get) => ({
   buyDecor: (decor) => {
     const state = get();
     const meta = DECOR_CATALOG[decor];
+    const stockMap = state.equipStockRemaining ?? createFreshEquipStock();
+    const rem = stockMap[decor] ?? EQUIP_MAX_STOCK[decor];
+    if (rem <= 0) {
+      get().showToast(`Stok ${meta.label} habis! Tunggu restok Toko Alat.`, 'warn');
+      return false;
+    }
     if (state.coins < meta.cost) {
       get().showToast('Koin tidak cukup untuk dekorasi ini.', 'warn');
       return false;
@@ -1908,6 +2133,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
     playUpgradeChime();
     set({
       coins: state.coins - meta.cost,
+      equipStockRemaining: {
+        ...stockMap,
+        [decor]: Math.max(0, rem - 1),
+      },
       inventory: {
         ...state.inventory,
         [decor]: (state.inventory[decor] ?? 0) + 1,
@@ -2091,6 +2320,276 @@ export const useGameStore = create<GameStore>((set, get) => ({
     set({
       storedFish: [{ ...fish, isListed: false }, ...state.storedFish],
     });
+    persist(get());
+  },
+
+  upgradeShopLevel: () => {
+    const state = get();
+    const cur = state.shopLevel ?? 1;
+    if (cur >= 3) return false;
+    const nextLvl = (cur + 1) as ShopLevel;
+    const def = SHOP_LEVELS[nextLvl];
+    if (state.unlockedSlots < def.minSlots) {
+      get().showToast(`Buka minimal ${def.minSlots} slot toples dulu untuk naik ke ${def.name}.`, 'warn');
+      return false;
+    }
+    if (state.coins < def.costCoins || state.pearls < def.costPearls) {
+      get().showToast('Koin atau Mutiara belum cukup untuk upgrade level toko.', 'warn');
+      return false;
+    }
+    playUpgradeChime();
+    set({
+      coins: state.coins - def.costCoins,
+      pearls: state.pearls - def.costPearls,
+      shopLevel: nextLvl,
+    });
+    get().showToast(
+      `Selamat! Toko naik kelas jadi ${def.name} (+${Math.round((def.incomeBonusMult - 1) * 100)}% Koin/dtk permanen)!`,
+      'success'
+    );
+    persist(get());
+    return true;
+  },
+
+  hireAssistant: (service) => {
+    const state = get();
+    const def = ASSISTANT_SERVICES[service];
+    if (state.coins < def.costCoins) {
+      get().showToast('Koin tidak cukup untuk menyewa jasa Kang Ujang.', 'warn');
+      return false;
+    }
+    const now = Date.now();
+    const cur = state.assistant ?? { autoHarvestUntil: 0, autoWaterUntil: 0 };
+    const nextAssistant: AssistantState = {
+      ...cur,
+      autoHarvestUntil:
+        service === 'autoHarvest'
+          ? Math.max(now, cur.autoHarvestUntil) + def.durationMs
+          : cur.autoHarvestUntil,
+      autoWaterUntil:
+        service === 'autoWater'
+          ? Math.max(now, cur.autoWaterUntil) + def.durationMs
+          : cur.autoWaterUntil,
+    };
+    playUpgradeChime();
+    set({
+      coins: state.coins - def.costCoins,
+      assistant: nextAssistant,
+    });
+    get().showToast(`Kang Ujang aktif: ${def.label} (+30 menit)!`, 'success');
+    persist(get());
+    return true;
+  },
+
+  claimAchievement: (achievementId) => {
+    const state = get();
+    const def = ACHIEVEMENTS_CATALOG.find((a) => a.id === achievementId);
+    if (!def) return false;
+    const prog = getAchievementProgress(state, achievementId);
+    if (!prog.unlocked || prog.claimed) return false;
+    playUpgradeChime();
+    const nextClaimed = [...(state.claimedAchievements ?? []), achievementId];
+    set({
+      coins: state.coins + def.rewardCoins,
+      pearls: state.pearls + def.rewardPearls,
+      claimedAchievements: nextClaimed,
+      equippedTitle: state.equippedTitle ?? def.badgeTitle,
+    });
+    get().showToast(
+      `Prestasi '${def.title}' diklaim! +${def.rewardCoins} Koin, +${def.rewardPearls} Mutiara & Gelar '${def.badgeTitle}'!`,
+      'success'
+    );
+    persist(get());
+    return true;
+  },
+
+  equipTitle: (title) => {
+    playBubblePop();
+    set({ equippedTitle: title });
+    get().showToast(title ? `Gelar '${title}' dipasang!` : 'Gelar dilepas.', 'info');
+    persist(get());
+  },
+
+  recordSocialVisit: (targetUserId, targetUsername) => {
+    const state = get();
+    const today = getTodayDateKey();
+    const visited = state.visitedTodayDate === today ? (state.visitedTodayIds ?? []) : [];
+    if (visited.includes(targetUserId)) {
+      get().showToast(`Kamu sudah memberi like & pakan ke ${targetUsername} hari ini.`, 'info');
+      return false;
+    }
+    playUpgradeChime();
+    set({
+      coins: state.coins + 75,
+      pearls: state.pearls + 1,
+      visitedTodayDate: today,
+      visitedTodayIds: [...visited, targetUserId],
+    });
+    get().showToast(
+      `Like & tabur pakan di toko ${targetUsername}! +75 Koin & +1 Mutiara.`,
+      'success'
+    );
+    persist(get());
+    return true;
+  },
+
+  adminPatchState: (patch) => {
+    const state = get();
+    const now = Date.now();
+    let nextJars = state.jars;
+    let nextSlots = state.unlockedSlots;
+    if (typeof patch.unlockedSlots === 'number') {
+      const clamped = Math.max(2, Math.min(MAX_SLOTS, Math.round(patch.unlockedSlots)));
+      nextSlots = clamped;
+      if (clamped > state.jars.length) {
+        const added: Jar[] = [];
+        for (let i = state.jars.length; i < clamped; i++) {
+          added.push({
+            id: `jar-${i}`,
+            slotIndex: i,
+            fish: null,
+            water: 100,
+            hunger: 100,
+            ketapangUntil: 0,
+            flareUntil: 0,
+            growthBoostUntil: 0,
+            bubbleBank: 0,
+            lastTickAt: now,
+          });
+        }
+        nextJars = [...state.jars, ...added];
+      } else if (clamped < state.jars.length) {
+        nextJars = state.jars.slice(0, clamped);
+      }
+    }
+
+    set({
+      coins: typeof patch.coins === 'number' ? Math.max(0, Math.floor(patch.coins)) : state.coins,
+      pearls: typeof patch.pearls === 'number' ? Math.max(0, Math.floor(patch.pearls)) : state.pearls,
+      trophies: typeof patch.trophies === 'number' ? Math.max(0, Math.floor(patch.trophies)) : state.trophies,
+      shopLevel: patch.shopLevel ?? state.shopLevel,
+      eggPityCounter:
+        typeof patch.eggPityCounter === 'number'
+          ? Math.max(0, Math.min(EGG_PITY_THRESHOLD - 1, Math.floor(patch.eggPityCounter)))
+          : state.eggPityCounter,
+      loginStreak:
+        typeof patch.loginStreak === 'number'
+          ? Math.max(0, Math.min(7, Math.floor(patch.loginStreak)))
+          : state.loginStreak,
+      rackTheme: patch.rackTheme ?? state.rackTheme,
+      unlockedSlots: nextSlots,
+      jars: nextJars,
+      assistant: patch.assistant ?? state.assistant,
+    });
+    persist(get());
+  },
+
+  adminForceRestock: (target) => {
+    const now = Date.now();
+    const update: Partial<GameStore> = {};
+    if (target === 'fish' || target === 'both') {
+      update.shopStock = generateShopStock();
+      update.shopRestockAt = now + SHOP_RESTOCK_MS;
+    }
+    if (target === 'equip' || target === 'both') {
+      update.equipStockRemaining = createFreshEquipStock();
+      update.equipRestockAt = now + EQUIP_RESTOCK_MS;
+    }
+    set(update);
+    get().showToast(
+      target === 'both'
+        ? 'Stok Toko Ikan & Toko Alat berhasil di-restok penuh!'
+        : target === 'fish'
+          ? 'Stok Toko Telur & Ikan di-restok penuh!'
+          : 'Stok Toko Alat & Dekor di-restok penuh!',
+      'success'
+    );
+    persist(get());
+  },
+
+  adminSpawnMiniEvent: (kind) => {
+    const state = get();
+    const now = Date.now();
+    if (kind === 'golden_bubble') {
+      const eligible = state.jars.filter(
+        (j) => j.fish && !j.fish.isEggPending && !(j.fish.hatchesAt && j.fish.hatchesAt > now)
+      );
+      if (eligible.length === 0) {
+        get().showToast('Tidak ada ikan aktif di rak untuk Gelembung Emas.', 'warn');
+        return;
+      }
+      const picked = eligible[Math.floor(Math.random() * eligible.length)];
+      const rate = getFishIncomePerSec(
+        picked,
+        picked.fish,
+        state.tankUpgrades,
+        state.collectionLog.length,
+        now,
+        state.activeWeather.type,
+        state.globalEvent.eventActive ? state.globalEvent.eventIncomeMult : 1,
+        state.shopLevel ?? 1
+      );
+      set({
+        goldenBubble: {
+          jarId: picked.id,
+          expiresAt: now + 20_000,
+          bonusCoins: Math.max(100, Math.round(rate * 60)),
+          bonusPearl: true,
+        },
+      });
+      get().showToast(`Gelembung Emas dimunculkan di Toples #${picked.slotIndex + 1}!`, 'success');
+      return;
+    }
+
+    const colName = COLLECTOR_NAMES[Math.floor(Math.random() * COLLECTOR_NAMES.length)];
+    if (kind === 'collector_egg') {
+      set({
+        travelingCollector: {
+          id: uid('col'),
+          name: colName,
+          kind: 'offer_egg',
+          expiresAt: now + 60_000,
+          guaranteedRarity: 'epic',
+          costCoins: 1800,
+        },
+      });
+      get().showToast(`${colName} (Penjual Telur Epik) datang berkunjung!`, 'success');
+      return;
+    }
+
+    const adultJars = state.jars.filter(
+      (j) => j.fish && j.fish.stage === 'adult' && !j.fish.isListed && !j.fish.isEggPending
+    );
+    if (adultJars.length === 0) {
+      get().showToast('Butuh minimal 1 ikan dewasa di rak untuk Kolektor Pembeli.', 'warn');
+      return;
+    }
+    const targetJar = adultJars[0];
+    const baseVal = getFishSellValue(targetJar.fish!);
+    set({
+      travelingCollector: {
+        id: uid('col'),
+        name: colName,
+        kind: 'buy_fish',
+        expiresAt: now + 60_000,
+        targetJarId: targetJar.id,
+        fishName: targetJar.fish!.name,
+        offerCoins: Math.round(baseVal.coins * 1.6),
+        offerPearls: Math.max(1, baseVal.pearls + 1),
+      },
+    });
+    get().showToast(`${colName} menawar ${targetJar.fish!.name}!`, 'success');
+  },
+
+  adminResetDailyOrders: () => {
+    const today = getTodayDateKey();
+    set({
+      dailyOrderDate: today,
+      dailyOrders: generateDailyOrders(today),
+      lastCheckInDate: '',
+      visitedTodayIds: [],
+    });
+    get().showToast('Misi harian, absen hari ini & batas kunjungan direset!', 'success');
     persist(get());
   },
 

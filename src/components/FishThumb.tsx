@@ -33,7 +33,8 @@ const COLOR_HUE_MAP: Record<string, number> = {
 };
 
 function getSpriteSrc(tail: TailType, pattern: PatternType): string {
-  if (pattern === 'koi' || tail === 'plakat') return '/assets/betta_koi.png';
+  if (tail === 'dumbo') return '/assets/betta_halfmoon.png';
+  if (pattern === 'avatar' || pattern === 'koi' || tail === 'plakat') return '/assets/betta_koi.png';
   if (tail === 'crowntail') return '/assets/betta_crowntail.png';
   if (tail === 'halfmoon' || tail === 'rosetail') return '/assets/betta_halfmoon.png';
   return '/assets/mascot_betta.png';
@@ -42,13 +43,16 @@ function getSpriteSrc(tail: TailType, pattern: PatternType): string {
 function getSpriteFilter(spec: FishVisualSpec): string | undefined {
   const hue = COLOR_HUE_MAP[spec.primaryColor.toLowerCase()] ?? 0;
   if (spec.mutation === 'biolum') {
-    return `hue-rotate(${hue}deg) brightness(1.12) saturate(1.35) drop-shadow(0 0 5px ${spec.accentColor || '#38bdf8'})`;
+    return `hue-rotate(${hue}deg) brightness(1.2) saturate(1.6) drop-shadow(0 0 6px ${spec.accentColor || '#38bdf8'})`;
   }
   if (spec.mutation === 'iridescent') {
-    return `hue-rotate(${hue}deg) brightness(1.08) saturate(1.25)`;
+    return `hue-rotate(${(hue + 28) % 360}deg) brightness(1.14) saturate(1.48) drop-shadow(0 0 5px #f472b6)`;
   }
   if (spec.mutation === 'albino') {
-    return 'brightness(1.24) contrast(0.92) saturate(0.32)';
+    return 'grayscale(0.94) brightness(1.46) contrast(0.92) sepia(0.18) drop-shadow(0 0 4px rgba(255,250,235,0.95))';
+  }
+  if (spec.pattern === 'avatar') {
+    return `hue-rotate(${hue}deg) contrast(1.16) saturate(1.28) drop-shadow(0 0 3px rgba(251,191,36,0.55))`;
   }
   return hue !== 0 ? `hue-rotate(${hue}deg) saturate(1.06)` : undefined;
 }
@@ -70,11 +74,12 @@ export const FishThumb: React.FC<FishThumbProps> = ({ fish, isEgg = false, size 
       />
     );
   }
+  const mutClass = fish.mutation !== 'normal' ? ` mut-${fish.mutation}` : '';
   return (
     <img
       src={getSpriteSrc(fish.tail, fish.pattern)}
       alt={fish.name || 'Cupang'}
-      className="fish-thumb-img"
+      className={`fish-thumb-img${mutClass}`}
       style={{
         width: size,
         height: size,

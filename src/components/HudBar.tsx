@@ -17,10 +17,12 @@ import {
   ScrollText,
   Trophy,
 } from 'lucide-react';
-import { getTodayDateKey, WEATHER_CATALOG } from '../data/catalog';
+import { getTodayDateKey, SHOP_LEVELS, WEATHER_CATALOG } from '../data/catalog';
+import { countClaimableAchievements } from '../engine/achievements';
 import { getFishIncomePerSec } from '../engine/economy';
 import { useGameStore } from '../store/useGameStore';
-import { WeatherType } from '../types/game';
+import { ShopLevel, WeatherType } from '../types/game';
+import { formatCompactId, formatRateId } from '../utils/format';
 
 export type ActiveModal =
   | 'fishShop'
@@ -49,17 +51,38 @@ export const HudBar: React.FC<HudBarProps> = ({ onOpenModal }) => {
   const coins = useGameStore((s) => s.coins);
   const pearls = useGameStore((s) => s.pearls);
   const jars = useGameStore((s) => s.jars);
+  const storedFish = useGameStore((s) => s.storedFish);
+  const unlockedSlots = useGameStore((s) => s.unlockedSlots);
   const tankUpgrades = useGameStore((s) => s.tankUpgrades);
-  const collectionCount = useGameStore((s) => s.collectionLog.length);
+  const collectionLog = useGameStore((s) => s.collectionLog);
+  const collectionCount = collectionLog.length;
   const activeWeather = useGameStore((s) => s.activeWeather);
   const globalEvent = useGameStore((s) => s.globalEvent);
   const session = useGameStore((s) => s.session);
+  const shopLevel = (useGameStore((s) => s.shopLevel ?? 1) as ShopLevel);
+  const equippedTitle = useGameStore((s) => s.equippedTitle ?? null);
+  const contestSubmission = useGameStore((s) => s.contestSubmission);
+  const totalHarvestedCoins = useGameStore((s) => s.totalHarvestedCoins ?? 0);
+  const totalBredCount = useGameStore((s) => s.totalBredCount ?? 0);
+  const claimedAchievements = useGameStore((s) => s.claimedAchievements ?? []);
   const dailyOrders = useGameStore((s) => s.dailyOrders ?? []);
   const lastCheckInDate = useGameStore((s) => s.lastCheckInDate ?? '');
   const harvestAll = useGameStore((s) => s.harvestAll);
+  const claimableAch = countClaimableAchievements({
+    coins,
+    unlockedSlots,
+    collectionLog,
+    jars,
+    storedFish,
+    contestSubmission,
+    totalHarvestedCoins,
+    totalBredCount,
+    claimedAchievements,
+  });
   const hasMissionAlert =
     lastCheckInDate !== getTodayDateKey() ||
-    dailyOrders.some((o) => !o.claimed && o.progress >= o.target);
+    dailyOrders.some((o) => !o.claimed && o.progress >= o.target) ||
+    claimableAch > 0;
 
   const now = Date.now();
   const eventMult = globalEvent.eventActive ? globalEvent.eventIncomeMult : 1;
@@ -73,7 +96,8 @@ export const HudBar: React.FC<HudBarProps> = ({ onOpenModal }) => {
         collectionCount,
         now,
         activeWeather.type,
-        eventMult
+        eventMult,
+        shopLevel
       ),
     0
   );
@@ -91,7 +115,7 @@ export const HudBar: React.FC<HudBarProps> = ({ onOpenModal }) => {
             <img src="/assets/mascot_betta.png" alt="Juragan Cupang" className="brand-logo" />
             <div>
               <div className="brand-title-row"><h1>Juragan Cupang</h1><span className="beta-stamp">BETA</span></div>
-              <div className="brand-sub">Rak Toples • Tas • Pasar</div>
+              <div className="brand-sub">{SHOP_LEVELS[shopLevel].name}{equippedTitle ? ` • ${equippedTitle}` : ''}</div>
             </div>
           </div>
 
@@ -143,14 +167,14 @@ export const HudBar: React.FC<HudBarProps> = ({ onOpenModal }) => {
         </div>
 
         <div className="currency-group">
-          <span className="pill gold">
-            <Coins size={14} /> {Math.floor(coins).toLocaleString('id-ID')}
+          <span className="pill gold" title={`${Math.floor(coins).toLocaleString('id-ID')} Koin`}>
+            <Coins size={14} /> {formatCompactId(coins)}
           </span>
-          <span className="pill pearl">
-            <Sparkles size={14} /> {pearls.toLocaleString('id-ID')}
+          <span className="pill pearl" title={`${Math.floor(pearls).toLocaleString('id-ID')} Mutiara`}>
+            <Sparkles size={14} /> {formatCompactId(pearls)}
           </span>
-          <span className="pill rate">
-            +{totalRate.toFixed(1)}/d{eventMult > 1 ? ` (${eventMult}x)` : ''}
+          <span className="pill rate" title={`+${totalRate.toFixed(1)} Koin per detik`}>
+            +{formatRateId(totalRate)}/d{eventMult > 1 ? ` (${eventMult}×)` : ''}
           </span>
           <span
             className="pill weather-pill"
@@ -165,8 +189,13 @@ export const HudBar: React.FC<HudBarProps> = ({ onOpenModal }) => {
 
         {/* Desktop navigation bar */}
         <div className="nav-actions desktop-only">
-          <button className="btn amber compact" disabled={totalPending <= 0} onClick={harvestAll}>
-            <Droplets size={14} /> +{totalPending.toLocaleString('id-ID')}
+          <button
+            className="btn amber compact"
+            title={`Panen +${totalPending.toLocaleString('id-ID')} Koin`}
+            disabled={totalPending <= 0}
+            onClick={harvestAll}
+          >
+            <Droplets size={14} /> +{formatCompactId(totalPending)}
           </button>
           <button className="btn primary compact" onClick={() => onOpenModal('fishShop')}>
             <Egg size={14} /> Telur
@@ -229,9 +258,7 @@ export const HudBar: React.FC<HudBarProps> = ({ onOpenModal }) => {
         <button className="mob-btn amber" disabled={totalPending <= 0} onClick={harvestAll}>
           <Droplets size={17} />
           <span>
-            {totalPending > 0
-              ? `+${totalPending >= 10000 ? `${(totalPending / 1000).toFixed(1)}rb` : totalPending.toLocaleString('id-ID')}`
-              : 'Panen'}
+            {totalPending > 0 ? `+${formatCompactId(totalPending, true)}` : 'Panen'}
           </span>
         </button>
         <button className="mob-btn primary" onClick={() => onOpenModal('fishShop')}>

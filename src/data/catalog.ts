@@ -1,9 +1,11 @@
-import { MutationType, PatternType, Rarity, Stage, TailType } from '../types/game';
+import { LimitedEquipKey, MutationType, PatternType, Rarity, ShopLevel, Stage, TailType } from '../types/game';
 
 export const MAX_SLOTS = 12;
 export const MAX_BREED_COUNT = 3;
 export const BUBBLE_CAP_SECONDS = 1800; // Maks 30 menit produksi pasif per toples
 export const SHOP_RESTOCK_MS = 5 * 60 * 1000; // 5 menit
+export const EQUIP_RESTOCK_MS = 10 * 60 * 1000; // 10 menit restok toko alat
+export const EGG_PITY_THRESHOLD = 10; // Pity: beli 10 telur pasti Epik+ & Mutasi
 export const EGG_HATCH_MS = 30 * 1000; // 30 detik
 export const KETAPANG_DURATION_MS = 5 * 60 * 1000; // 5 menit
 export const FLARE_DURATION_MS = 2 * 60 * 1000; // 2 menit
@@ -101,6 +103,7 @@ export const TAIL_LABELS: Record<TailType, string> = {
   halfmoon: 'Halfmoon',
   crowntail: 'Crowntail',
   rosetail: 'Rosetail',
+  dumbo: 'Dumbo Ear',
 };
 
 export const PATTERN_LABELS: Record<PatternType, string> = {
@@ -108,6 +111,7 @@ export const PATTERN_LABELS: Record<PatternType, string> = {
   koi: 'Koi',
   marble: 'Marble',
   galaxy: 'Galaxy',
+  avatar: 'Avatar Copper',
 };
 
 export const CARE_COSTS = {
@@ -116,7 +120,22 @@ export const CARE_COSTS = {
   waterChange: 15,
   ketapang: 60,
   eggRegular: 150,
+  eggNusantara: 360,
 };
+
+export const EQUIP_MAX_STOCK: Record<LimitedEquipKey, number> = {
+  jentik: 10,
+  ketapang: 6,
+  filter: 2,
+  ledLight: 2,
+  anubias: 2,
+  rasamala: 2,
+  lava_rock: 2,
+};
+
+export function createFreshEquipStock(): Record<LimitedEquipKey, number> {
+  return { ...EQUIP_MAX_STOCK };
+}
 
 export const UPGRADE_COSTS = {
   mirror: 120,
@@ -315,3 +334,135 @@ export function getCurrentContestTheme(): ContestThemeDef {
   const weekNum = Number(getCurrentWeekKey().split('-W')[1] || 1);
   return CONTEST_THEMES[weekNum % CONTEST_THEMES.length];
 }
+
+export const SHOP_LEVELS: Record<
+  ShopLevel,
+  {
+    level: ShopLevel;
+    name: string;
+    desc: string;
+    incomeBonusMult: number;
+    costCoins: number;
+    costPearls: number;
+    minSlots: number;
+  }
+> = {
+  1: {
+    level: 1,
+    name: 'Lapak Teras',
+    desc: 'Toko rumahan hangat untuk memulai usaha cupang.',
+    incomeBonusMult: 1.0,
+    costCoins: 0,
+    costPearls: 0,
+    minSlots: 2,
+  },
+  2: {
+    level: 2,
+    name: 'Kios Pasar Ikan',
+    desc: 'Kios ramai di pasar hias. Bonus +12% Koin/dtk permanen!',
+    incomeBonusMult: 1.12,
+    costCoins: 1500,
+    costPearls: 0,
+    minSlots: 4,
+  },
+  3: {
+    level: 3,
+    name: 'Galeri Cupang Eksklusif',
+    desc: 'Galeri premium para sultan. Bonus +25% Koin/dtk permanen!',
+    incomeBonusMult: 1.25,
+    costCoins: 5000,
+    costPearls: 10,
+    minSlots: 6,
+  },
+};
+
+export const ASSISTANT_SERVICES = {
+  autoHarvest: {
+    label: 'Auto-Panen Busa',
+    desc: 'Kang Ujang otomatis memanen busa saat penuh ≥ 60% selama 30 menit.',
+    costCoins: 250,
+    durationMs: 30 * 60 * 1000,
+  },
+  autoWater: {
+    label: 'Auto-Ganti Air',
+    desc: 'Kang Ujang otomatis menjernihkan toples yang airnya < 45% selama 30 menit.',
+    costCoins: 300,
+    durationMs: 30 * 60 * 1000,
+  },
+};
+
+export interface AchievementDef {
+  id: string;
+  title: string;
+  badgeTitle: string;
+  desc: string;
+  rewardPearls: number;
+  rewardCoins: number;
+}
+
+export const ACHIEVEMENTS_CATALOG: AchievementDef[] = [
+  {
+    id: 'harvest_1k',
+    title: 'Panen Perdana 1.000 Koin',
+    badgeTitle: 'Juragan Pemula',
+    desc: 'Kumpulkan total 1.000 Koin dari panen busa.',
+    rewardPearls: 2,
+    rewardCoins: 200,
+  },
+  {
+    id: 'codex_5',
+    title: 'Kolektor 5 Varian',
+    badgeTitle: 'Kolektor Kaki Lima',
+    desc: 'Temukan 5 varian cupang unik di Ensiklopedia.',
+    rewardPearls: 3,
+    rewardCoins: 300,
+  },
+  {
+    id: 'codex_12',
+    title: 'Kurator 12 Varian',
+    badgeTitle: 'Kurator Cupang',
+    desc: 'Temukan 12 varian cupang unik di Ensiklopedia.',
+    rewardPearls: 6,
+    rewardCoins: 800,
+  },
+  {
+    id: 'breed_3',
+    title: 'Penangkar 3 Anakan',
+    badgeTitle: 'Penangkar Handal',
+    desc: 'Berhasil mengawinkan cupang sebanyak 3 kali.',
+    rewardPearls: 4,
+    rewardCoins: 450,
+  },
+  {
+    id: 'mutation_rare',
+    title: 'Pemburu Mutasi Langka',
+    badgeTitle: 'Pemburu Mutasi',
+    desc: 'Miliki cupang bermutasi Platinum (Albino) atau Glow Biolum.',
+    rewardPearls: 5,
+    rewardCoins: 500,
+  },
+  {
+    id: 'slots_6',
+    title: 'Bos 6 Toples',
+    badgeTitle: 'Bos Etalase',
+    desc: 'Buka minimal 6 slot toples di rak tokomu.',
+    rewardPearls: 4,
+    rewardCoins: 500,
+  },
+  {
+    id: 'contest_140',
+    title: 'Bintang Arena Kontes',
+    badgeTitle: 'Juara Kontes',
+    desc: 'Raih skor kontes mingguan minimal 140 poin.',
+    rewardPearls: 6,
+    rewardCoins: 750,
+  },
+  {
+    id: 'sultan_10k',
+    title: 'Brankas 10.000 Koin',
+    badgeTitle: 'Sultan Cupang',
+    desc: 'Miliki 10.000 Koin sekaligus di saldo tokomu.',
+    rewardPearls: 8,
+    rewardCoins: 1000,
+  },
+];

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Award,
   CalendarCheck,
   Check,
   Coins,
@@ -8,33 +9,67 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { getTodayDateKey, STREAK_REWARDS } from '../data/catalog';
+import {
+  ACHIEVEMENTS_CATALOG,
+  getTodayDateKey,
+  STREAK_REWARDS,
+} from '../data/catalog';
+import { countClaimableAchievements, getAchievementProgress } from '../engine/achievements';
 import { useGameStore } from '../store/useGameStore';
+import { formatCompactId } from '../utils/format';
 
 interface MissionsModalProps {
   onClose: () => void;
 }
 
 export const MissionsModal: React.FC<MissionsModalProps> = ({ onClose }) => {
+  const coins = useGameStore((s) => s.coins);
+  const unlockedSlots = useGameStore((s) => s.unlockedSlots);
+  const collectionLog = useGameStore((s) => s.collectionLog);
+  const jars = useGameStore((s) => s.jars);
+  const storedFish = useGameStore((s) => s.storedFish);
+  const contestSubmission = useGameStore((s) => s.contestSubmission);
+  const totalHarvestedCoins = useGameStore((s) => s.totalHarvestedCoins ?? 0);
+  const totalBredCount = useGameStore((s) => s.totalBredCount ?? 0);
+  const claimedAchievements = useGameStore((s) => s.claimedAchievements ?? []);
+  const equippedTitle = useGameStore((s) => s.equippedTitle ?? null);
+
   const dailyOrders = useGameStore((s) => s.dailyOrders ?? []);
   const loginStreak = useGameStore((s) => s.loginStreak ?? 0);
   const lastCheckInDate = useGameStore((s) => s.lastCheckInDate ?? '');
   const claimDailyOrder = useGameStore((s) => s.claimDailyOrder);
   const claimDailyStreak = useGameStore((s) => s.claimDailyStreak);
+  const claimAchievement = useGameStore((s) => s.claimAchievement);
+  const equipTitle = useGameStore((s) => s.equipTitle);
 
   const today = getTodayDateKey();
   const checkedInToday = lastCheckInDate === today;
-  const [tab, setTab] = useState<'orders' | 'streak'>(!checkedInToday ? 'streak' : 'orders');
 
+  const achSnapshot = {
+    coins,
+    unlockedSlots,
+    collectionLog,
+    jars,
+    storedFish,
+    contestSubmission,
+    totalHarvestedCoins,
+    totalBredCount,
+    claimedAchievements,
+  };
+  const claimableAch = countClaimableAchievements(achSnapshot);
   const claimableOrders = dailyOrders.filter((o) => !o.claimed && o.progress >= o.target).length;
-  const currentCycleDay = checkedInToday ? loginStreak : ((loginStreak % 7) + 1);
+  const [tab, setTab] = useState<'orders' | 'streak' | 'achievements'>(
+    !checkedInToday ? 'streak' : claimableAch > 0 && claimableOrders === 0 ? 'achievements' : 'orders'
+  );
+
+  const currentCycleDay = checkedInToday ? loginStreak : (loginStreak % 7) + 1;
 
   return (
     <div className="overlay" onClick={onClose}>
-      <div className="modal" style={{ maxWidth: 560 }} onClick={(e) => e.stopPropagation()}>
+      <div className="modal" style={{ maxWidth: 590 }} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <h2>
-            <ScrollText size={19} color="#b45309" /> Misi & Absen Harian
+            <ScrollText size={19} color="#b45309" /> Misi, Absen & Prestasi
           </h2>
           <button className="btn-ico" aria-label="Tutup" onClick={onClose}>
             <X size={15} />
@@ -46,13 +81,19 @@ export const MissionsModal: React.FC<MissionsModalProps> = ({ onClose }) => {
             className={`tab-btn ${tab === 'orders' ? 'active' : ''}`}
             onClick={() => setTab('orders')}
           >
-            <ScrollText size={13} /> Pesanan Pelanggan {claimableOrders > 0 ? `(${claimableOrders})` : ''}
+            <ScrollText size={13} /> Pesanan {claimableOrders > 0 ? `(${claimableOrders})` : ''}
           </button>
           <button
             className={`tab-btn ${tab === 'streak' ? 'active' : ''}`}
             onClick={() => setTab('streak')}
           >
             <CalendarCheck size={13} /> Absen 7 Hari {!checkedInToday ? '• Baru' : ''}
+          </button>
+          <button
+            className={`tab-btn ${tab === 'achievements' ? 'active' : ''}`}
+            onClick={() => setTab('achievements')}
+          >
+            <Award size={13} /> Prestasi & Gelar {claimableAch > 0 ? `(${claimableAch})` : ''}
           </button>
         </div>
 
@@ -91,7 +132,7 @@ export const MissionsModal: React.FC<MissionsModalProps> = ({ onClose }) => {
                         />
                       </div>
                       <span className="mini-muted">
-                        {ord.progress.toLocaleString('id-ID')} / {ord.target.toLocaleString('id-ID')}
+                        {formatCompactId(ord.progress)} / {formatCompactId(ord.target)}
                       </span>
                     </div>
                     {ord.claimed ? (
@@ -153,6 +194,89 @@ export const MissionsModal: React.FC<MissionsModalProps> = ({ onClose }) => {
                 ? `Absen Hari ke-${loginStreak} Sudah Diklaim`
                 : `Klaim Hadiah Hari ke-${currentCycleDay}`}
             </button>
+          </div>
+        )}
+
+        {tab === 'achievements' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+            <div className="admin-row" style={{ justifyContent: 'space-between' }}>
+              <div className="mini-muted">
+                Gelar aktif:{' '}
+                {equippedTitle ? (
+                  <span className="title-badge">{equippedTitle}</span>
+                ) : (
+                  <b>Belum dipasang</b>
+                )}
+              </div>
+              {equippedTitle && (
+                <button className="btn compact" onClick={() => equipTitle(null)}>
+                  Lepas Gelar
+                </button>
+              )}
+            </div>
+
+            {ACHIEVEMENTS_CATALOG.map((ach) => {
+              const prog = getAchievementProgress(achSnapshot, ach.id);
+              const pct = Math.min(100, Math.round((prog.current / prog.target) * 100));
+              const isEquipped = equippedTitle === ach.badgeTitle;
+              return (
+                <div className={`order-card ${prog.claimed ? 'done' : ''}`} key={ach.id}>
+                  <div className="order-top">
+                    <div>
+                      <span className="title-badge">{ach.badgeTitle}</span>
+                      <div className="order-title">{ach.title}</div>
+                      <div className="mini-muted">{ach.desc}</div>
+                    </div>
+                    <div className="order-rewards">
+                      <span className="chip">
+                        <Coins size={10} /> {ach.rewardCoins}
+                      </span>
+                      <span className="chip cyan">
+                        <Sparkles size={10} /> {ach.rewardPearls}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="order-bottom">
+                    <div className="order-bar-wrap">
+                      <div className="mini-bar" style={{ height: 8 }}>
+                        <span
+                          style={{
+                            width: `${pct}%`,
+                            background: prog.unlocked ? '#1e6b52' : '#d98218',
+                          }}
+                        />
+                      </div>
+                      <span className="mini-muted">
+                        {formatCompactId(prog.current)} / {formatCompactId(prog.target)}
+                      </span>
+                    </div>
+                    {prog.claimed ? (
+                      <button
+                        className={`btn compact ${isEquipped ? 'amber' : ''}`}
+                        disabled={isEquipped}
+                        onClick={() => equipTitle(ach.badgeTitle)}
+                      >
+                        {isEquipped ? (
+                          <>
+                            <Check size={12} /> Terpasang
+                          </>
+                        ) : (
+                          'Pasang Gelar'
+                        )}
+                      </button>
+                    ) : (
+                      <button
+                        className={`btn compact ${prog.unlocked ? 'emerald' : ''}`}
+                        disabled={!prog.unlocked}
+                        onClick={() => claimAchievement(ach.id)}
+                      >
+                        {prog.unlocked ? 'Klaim & Buka Gelar' : 'Terkunci'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

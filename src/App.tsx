@@ -35,6 +35,7 @@ import {
 } from './services/cloudService';
 import { useGameStore } from './store/useGameStore';
 import { Jar } from './types/game';
+import { formatCompactId, formatRateId } from './utils/format';
 
 interface FloatPop {
   id: number;
@@ -74,6 +75,7 @@ export function App() {
   const globalEvent = useGameStore((s) => s.globalEvent);
   const session = useGameStore((s) => s.session);
   const rackTheme = useGameStore((s) => s.rackTheme ?? 'teak');
+  const shopLevel = useGameStore((s) => s.shopLevel ?? 1);
   const goldenBubble = useGameStore((s) => s.goldenBubble);
   const travelingCollector = useGameStore((s) => s.travelingCollector);
   const tutorialCompleted = useGameStore((s) => s.tutorialCompleted);
@@ -265,7 +267,7 @@ export function App() {
     const gained = harvestJar(jarId);
     if (gained > 0) {
       const id = Date.now() + Math.random();
-      setPops((prev) => [...prev, { id, jarId, text: `+${gained}` }]);
+      setPops((prev) => [...prev, { id, jarId, text: `+${formatCompactId(gained, true)}` }]);
       setTimeout(() => {
         setPops((prev) => prev.filter((p) => p.id !== id));
       }, 950);
@@ -299,7 +301,8 @@ export function App() {
       collectionCount,
       now,
       activeWeather.type,
-      eventMult
+      eventMult,
+      shopLevel
     );
     const cap = getJarBubbleCap(
       jar,
@@ -308,7 +311,8 @@ export function App() {
       collectionCount,
       now,
       activeWeather.type,
-      eventMult
+      eventMult,
+      shopLevel
     );
     const pending = Math.floor(jar.bubbleBank);
     const isKetapang = now < jar.ketapangUntil;
@@ -341,8 +345,12 @@ export function App() {
       >
         <div className="jar-frame">
           {pending >= 1 && !activeTool && (
-            <div className="harvest-chip" style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-              <Coins size={11} /> +{pending.toLocaleString('id-ID')}
+            <div
+              className="harvest-chip"
+              title={`+${pending.toLocaleString('id-ID')} Koin`}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}
+            >
+              <Coins size={11} /> +{formatCompactId(pending, true)}
             </div>
           )}
 
@@ -356,7 +364,7 @@ export function App() {
                 popGoldenBubble();
               }}
             >
-              <Sparkles size={13} /> +{goldenBubble.bonusCoins}
+              <Sparkles size={13} /> +{formatCompactId(goldenBubble.bonusCoins, true)}
             </button>
           )}
 
@@ -437,7 +445,7 @@ export function App() {
                   ? `${Math.ceil((fish.hatchesAt - now) / 1000)}d`
                   : 'Telur'
                 : fish
-                ? `+${rate.toFixed(1)}/d`
+                ? `+${formatRateId(rate)}/d`
                 : '-'}
             </span>
           </div>
@@ -490,7 +498,7 @@ export function App() {
             gap: 3,
           }}
         >
-          <Coins size={12} /> {getNextSlotCost(unlockedSlots).toLocaleString('id-ID')}
+          <Coins size={12} /> {formatCompactId(getNextSlotCost(unlockedSlots))}
         </div>
       </button>
     ) : null;
@@ -567,14 +575,14 @@ export function App() {
               {travelingCollector.kind === 'offer_egg' ? (
                 <>
                   Tawarkan <b>Telur {RARITY_LABELS[travelingCollector.guaranteedRarity!]}</b> spesial seharga{' '}
-                  <b>{travelingCollector.costCoins?.toLocaleString('id-ID')} Koin</b> (
+                  <b>{formatCompactId(travelingCollector.costCoins ?? 0)} Koin</b> (
                   {Math.max(1, Math.ceil((travelingCollector.expiresAt - now) / 1000))}d).
                 </>
               ) : (
                 <>
                   Mau beli <b>{travelingCollector.fishName}</b> seharga{' '}
-                  <b>{travelingCollector.offerCoins?.toLocaleString('id-ID')} Koin</b> &{' '}
-                  <b>+{travelingCollector.offerPearls} Mutiara</b> (
+                  <b>{formatCompactId(travelingCollector.offerCoins ?? 0)} Koin</b> &{' '}
+                  <b>+{formatCompactId(travelingCollector.offerPearls ?? 0)} Mutiara</b> (
                   {Math.max(1, Math.ceil((travelingCollector.expiresAt - now) / 1000))}d)!
                 </>
               )}
@@ -597,7 +605,7 @@ export function App() {
             <Sparkles size={15} color="#b45309" />
             <span>
               Selamat datang kembali! Selama <b>{formatAwayDuration(offlineSummary.awaySec)}</b> offline, toplesmu mengumpulkan{' '}
-              <b>+{offlineSummary.coinsAdded.toLocaleString('id-ID')}</b> koin di gelembung.
+              <b>+{formatCompactId(offlineSummary.coinsAdded)}</b> koin di gelembung.
             </span>
           </div>
           <div className="offline-actions">
@@ -728,7 +736,7 @@ export function App() {
               {unlockedSlots < MAX_SLOTS && (
                 <button className="btn compact amber" onClick={buyNextSlot}>
                   <Lock size={12} /> #{unlockedSlots + 1} (<Coins size={11} />{' '}
-                  {getNextSlotCost(unlockedSlots).toLocaleString('id-ID')})
+                  {formatCompactId(getNextSlotCost(unlockedSlots))})
                 </button>
               )}
             </div>

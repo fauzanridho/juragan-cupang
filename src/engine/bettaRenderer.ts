@@ -97,7 +97,8 @@ const mascotImg = loadImg('/assets/mascot_betta.png');
 const INK = '#2b1e16';
 
 function pickBettaSprite(fish: Fish): HTMLImageElement | null {
-  if (fish.pattern === 'koi' || fish.tail === 'plakat') return koiImg;
+  if (fish.tail === 'dumbo') return halfmoonImg;
+  if (fish.pattern === 'avatar' || fish.pattern === 'koi' || fish.tail === 'plakat') return koiImg;
   if (fish.tail === 'crowntail') return crowntailImg;
   if (fish.tail === 'halfmoon' || fish.tail === 'rosetail') return halfmoonImg;
   return mascotImg;
@@ -459,6 +460,66 @@ export function renderJarScene(
   }
 }
 
+const albinoSpriteCache = new WeakMap<HTMLImageElement, HTMLCanvasElement>();
+
+function getAlbinoSprite(sprite: HTMLImageElement): HTMLCanvasElement | null {
+  if (!sprite.complete || sprite.naturalWidth === 0) return null;
+  const cached = albinoSpriteCache.get(sprite);
+  if (cached) return cached;
+  try {
+    const off = document.createElement('canvas');
+    off.width = sprite.naturalWidth;
+    off.height = sprite.naturalHeight;
+    const octx = off.getContext('2d');
+    if (!octx) return null;
+    octx.drawImage(sprite, 0, 0);
+    const imgData = octx.getImageData(0, 0, off.width, off.height);
+    const d = imgData.data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 10) continue;
+      // Konversi ke putih mutiara / gading (jalan di semua browser termasuk Safari/iOS)
+      const lum = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) / 255;
+      if (lum < 0.18) {
+        d[i] = Math.round(92 + lum * 120);
+        d[i + 1] = Math.round(68 + lum * 100);
+        d[i + 2] = Math.round(74 + lum * 90);
+      } else {
+        const lift = Math.min(1, 0.68 + lum * 0.34);
+        d[i] = Math.min(255, Math.round(255 * lift));
+        d[i + 1] = Math.min(255, Math.round(246 * lift));
+        d[i + 2] = Math.min(255, Math.round(238 * lift));
+      }
+    }
+    octx.putImageData(imgData, 0, 0);
+    albinoSpriteCache.set(sprite, off);
+    return off;
+  } catch {
+    return null;
+  }
+}
+
+function drawFourPointStar(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  color: string,
+  alpha: number
+) {
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x, y - r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.quadraticCurveTo(x, y, x, y + r);
+  ctx.quadraticCurveTo(x, y, x - r, y);
+  ctx.quadraticCurveTo(x, y, x, y - r);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
 function drawPaintedBetta(
   ctx: CanvasRenderingContext2D,
   fish: Fish,
@@ -479,31 +540,82 @@ function drawPaintedBetta(
   const squashY = 1 - Math.sin(phase) * (isFlaring ? 0.05 : 0.025);
   const tilt = Math.sin(phase * 0.7) * (isFlaring ? 0.09 : 0.045);
 
+  // 1. Aura mutasi di belakang ikan (selalu tampil di semua browser termasuk Safari/iOS)
+  if (fish.mutation !== 'normal') {
+    ctx.save();
+    ctx.translate(x, y + bobY);
+    const auraR = 46 * stageScale * flareScale;
+    if (fish.mutation === 'biolum') {
+      const pulse = 0.88 + Math.sin(timeMs * 0.0055) * 0.16;
+      const g = ctx.createRadialGradient(0, 0, 4, 0, 0, auraR * 1.25 * pulse);
+      g.addColorStop(0, 'rgba(56, 189, 248, 0.58)');
+      g.addColorStop(0.5, 'rgba(34, 211, 238, 0.24)');
+      g.addColorStop(1, 'rgba(34, 211, 238, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, auraR * 1.25 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (fish.mutation === 'iridescent') {
+      const shift = (timeMs * 0.08) % 360;
+      const g = ctx.createRadialGradient(0, 0, 3, 0, 0, auraR * 1.15);
+      g.addColorStop(0, `hsla(${shift}, 95%, 72%, 0.42)`);
+      g.addColorStop(0.55, `hsla(${(shift + 95) % 360}, 92%, 68%, 0.2)`);
+      g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, auraR * 1.15, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (fish.mutation === 'albino') {
+      const g = ctx.createRadialGradient(0, 0, 4, 0, 0, auraR * 1.05);
+      g.addColorStop(0, 'rgba(255, 250, 235, 0.55)');
+      g.addColorStop(0.6, 'rgba(253, 224, 71, 0.18)');
+      g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, auraR * 1.05, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // 2. Sprite utama dengan efek warna & mutasi
   ctx.save();
   ctx.translate(x, y + bobY);
   ctx.scale(facing * stageScale * flareScale * stretchX, stageScale * flareScale * squashY);
   ctx.rotate(tilt);
 
   const hueShift = getColorHueShift(fish.primaryColor);
+  let drawSource: CanvasImageSource | null = sprite;
+
   if (fish.mutation === 'biolum') {
-    ctx.shadowColor = fish.accentColor;
-    ctx.shadowBlur = 16;
-    ctx.filter = `hue-rotate(${hueShift}deg) brightness(1.12) saturate(1.35)`;
+    const glowPulse = 18 + Math.sin(timeMs * 0.006) * 7;
+    ctx.shadowColor = fish.accentColor || '#38bdf8';
+    ctx.shadowBlur = glowPulse;
+    ctx.filter = `hue-rotate(${hueShift}deg) brightness(1.22) saturate(1.65)`;
   } else if (fish.mutation === 'iridescent') {
-    ctx.filter = `hue-rotate(${hueShift}deg) brightness(${1.05 + Math.sin(timeMs * 0.005) * 0.08}) saturate(1.22)`;
+    const rainbowHue = Math.round((hueShift + Math.sin(timeMs * 0.0024) * 75 + 360) % 360);
+    ctx.shadowColor = `hsl(${(timeMs * 0.1) % 360}, 95%, 70%)`;
+    ctx.shadowBlur = 10;
+    ctx.filter = `hue-rotate(${rainbowHue}deg) brightness(1.12) saturate(1.48)`;
   } else if (fish.mutation === 'albino') {
-    ctx.filter = 'brightness(1.24) contrast(0.92) saturate(0.32)';
+    const albinoCanvas = sprite ? getAlbinoSprite(sprite) : null;
+    if (albinoCanvas) {
+      drawSource = albinoCanvas;
+    } else {
+      ctx.filter = 'grayscale(0.95) brightness(1.45) contrast(0.92) sepia(0.18)';
+    }
+    ctx.shadowColor = 'rgba(255, 250, 235, 0.9)';
+    ctx.shadowBlur = 10;
   } else if (hueShift !== 0) {
     ctx.filter = `hue-rotate(${hueShift}deg) saturate(1.06)`;
   }
 
-  if (sprite && sprite.complete && sprite.naturalWidth > 0) {
+  if (drawSource && sprite && sprite.complete && sprite.naturalWidth > 0) {
     const drawW = 86;
     const drawH = (sprite.naturalHeight / sprite.naturalWidth) * drawW;
-    ctx.drawImage(sprite, -drawW / 2, -drawH / 2, drawW, drawH);
+    ctx.drawImage(drawSource, -drawW / 2, -drawH / 2, drawW, drawH);
   } else {
-    // Minimal fallback oval
-    ctx.fillStyle = fish.primaryColor;
+    ctx.fillStyle = fish.mutation === 'albino' ? '#fffaf0' : fish.primaryColor;
     ctx.strokeStyle = INK;
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -512,7 +624,88 @@ function drawPaintedBetta(
     ctx.stroke();
   }
 
+  // Sirip telinga lebar putih mutiara khusus ekor Dumbo Ear (Seri Nusantara)
+  if (fish.tail === 'dumbo') {
+    ctx.save();
+    ctx.filter = 'none';
+    ctx.shadowBlur = 0;
+    const flap = Math.sin(phase * 1.45) * 0.28;
+    ctx.translate(10, 5);
+    ctx.rotate(-0.35 + flap);
+    const earGrad = ctx.createRadialGradient(0, 0, 1, 0, 0, 16);
+    earGrad.addColorStop(0, 'rgba(255, 255, 255, 0.94)');
+    earGrad.addColorStop(0.7, 'rgba(241, 245, 249, 0.78)');
+    earGrad.addColorStop(1, 'rgba(226, 232, 240, 0.2)');
+    ctx.fillStyle = earGrad;
+    ctx.strokeStyle = 'rgba(43, 30, 22, 0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(0, 7, 11, 15, 0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Kilau sisik tembaga-biru khusus corak Avatar Copper (Seri Nusantara)
+  if (fish.pattern === 'avatar') {
+    ctx.save();
+    ctx.filter = 'none';
+    ctx.shadowBlur = 0;
+    const glint = 0.45 + 0.55 * Math.abs(Math.sin(timeMs * 0.004));
+    ctx.fillStyle = `rgba(251, 191, 36, ${glint * 0.85})`;
+    for (let g = 0; g < 4; g++) {
+      ctx.beginPath();
+      ctx.arc(-10 + g * 8, -3 + (g % 2) * 5, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = `rgba(56, 189, 248, ${glint * 0.75})`;
+    for (let g = 0; g < 3; g++) {
+      ctx.beginPath();
+      ctx.arc(-6 + g * 9, 4 - (g % 2) * 4, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   ctx.restore();
+
+  // 3. Partikel mutasi di sekitar ikan (tampil di semua perangkat)
+  if (fish.mutation === 'iridescent') {
+    const orbit = 30 * stageScale * flareScale;
+    const colors = ['#fde047', '#38bdf8', '#f472b6', '#ffffff'];
+    for (let i = 0; i < 4; i++) {
+      const a = timeMs * 0.0024 + i * (Math.PI / 2);
+      const sx = x + Math.cos(a) * orbit;
+      const sy = y + bobY + Math.sin(a * 1.2) * (orbit * 0.58);
+      const twinkle = 0.4 + 0.6 * Math.abs(Math.sin(timeMs * 0.005 + i * 1.7));
+      drawFourPointStar(ctx, sx, sy, (4.2 + (i % 2) * 1.5) * stageScale, colors[i], twinkle);
+    }
+  } else if (fish.mutation === 'biolum') {
+    const orbit = 32 * stageScale * flareScale;
+    for (let i = 0; i < 5; i++) {
+      const a = timeMs * 0.002 + i * 1.25;
+      const bx = x - facing * (10 + i * 5) * stageScale + Math.cos(a) * (orbit * 0.55);
+      const by = y + bobY + Math.sin(a * 1.3 + i) * (orbit * 0.52);
+      const pulse = 0.45 + 0.55 * Math.abs(Math.sin(timeMs * 0.006 + i));
+      ctx.save();
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = i % 2 === 0 ? '#67e8f9' : (fish.accentColor || '#a855f7');
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(bx, by, (2.2 + (i % 2) * 1.2) * stageScale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  } else if (fish.mutation === 'albino') {
+    for (let i = 0; i < 2; i++) {
+      const a = timeMs * 0.0018 + i * Math.PI;
+      const sx = x + Math.cos(a) * 24 * stageScale;
+      const sy = y + bobY + Math.sin(a) * 14 * stageScale;
+      const twinkle = 0.35 + 0.65 * Math.abs(Math.sin(timeMs * 0.004 + i * 2.1));
+      drawFourPointStar(ctx, sx, sy, 4 * stageScale, '#fffbeb', twinkle);
+    }
+  }
 }
 
 function drawPlant(
