@@ -2,15 +2,11 @@ import React, { useEffect, useState } from 'react';
 import {
   Backpack,
   BookOpen,
-  Bug,
   ChevronDown,
   ChevronUp,
   Coins,
   Droplet,
-  Eye,
-  Lightbulb,
   ShoppingBag,
-  Wind,
   Wrench,
   X,
 } from 'lucide-react';
@@ -26,6 +22,7 @@ import {
 import { getFishSellValue } from '../engine/economy';
 import { useGameStore } from '../store/useGameStore';
 import { Rarity } from '../types/game';
+import { FishThumb } from './FishThumb';
 
 export type EquippedTool =
   | { type: 'pellet' }
@@ -218,11 +215,9 @@ export const TasHud: React.FC<TasHudProps> = ({
                   onDragStart={(e) => startDrag(e, { type: 'jentik' })}
                   onDragEnd={endDrag}
                   onClick={() => toggleTool({ type: 'jentik' })}
-                  title="Jentik Nyamuk (+70% kenyang, 2x tumbuh) — klik lalu tap toples, atau geser ke toples"
+                  title="Jentik Nyamuk (+70% kenyang, 2× tumbuh) — klik lalu tap toples, atau geser ke toples"
                 >
-                  <span className="hotbar-ico amber">
-                    <Bug size={18} color="#78350f" />
-                  </span>
+                  <img src="/assets/icon_jentik.png" alt="Jentik" className="hotbar-img" />
                   <span className="hotbar-label">Jentik</span>
                   <span className="hotbar-qty">×{inventory.jentik}</span>
                 </button>
@@ -235,7 +230,7 @@ export const TasHud: React.FC<TasHudProps> = ({
                   onDragStart={(e) => startDrag(e, { type: 'ketapang' })}
                   onDragEnd={endDrag}
                   onClick={() => toggleTool({ type: 'ketapang' })}
-                  title="Daun Ketapang (1.5x koin selama 5 menit) — klik lalu tap toples, atau geser ke toples"
+                  title="Daun Ketapang (1,5× koin selama 5 menit) — klik lalu tap toples, atau geser ke toples"
                 >
                   <img src="/assets/icon_ketapang.png" alt="Ketapang" className="hotbar-img" />
                   <span className="hotbar-label">Ketapang</span>
@@ -252,9 +247,7 @@ export const TasHud: React.FC<TasHudProps> = ({
                   onClick={() => toggleTool({ type: 'filter' })}
                   title="Filter / Aerator Mini (air awet +60%) — pasang di toples pilihanmu"
                 >
-                  <span className="hotbar-ico teal">
-                    <Wind size={18} color="#0f766e" />
-                  </span>
+                  <img src="/assets/icon_filter.png" alt="Filter" className="hotbar-img" />
                   <span className="hotbar-label">Filter</span>
                   <span className="hotbar-qty">×{inventory.filter}</span>
                 </button>
@@ -267,11 +260,9 @@ export const TasHud: React.FC<TasHudProps> = ({
                   onDragStart={(e) => startDrag(e, { type: 'ledLight' })}
                   onDragEnd={endDrag}
                   onClick={() => toggleTool({ type: 'ledLight' })}
-                  title="Lampu LED Aquascape (+1.25x koin) — pasang di toples pilihanmu"
+                  title="Lampu LED Aquascape (+1,25× koin) — pasang di toples pilihanmu"
                 >
-                  <span className="hotbar-ico gold">
-                    <Lightbulb size={18} color="#b45309" />
-                  </span>
+                  <img src="/assets/icon_led.png" alt="LED" className="hotbar-img" />
                   <span className="hotbar-label">LED</span>
                   <span className="hotbar-qty">×{inventory.ledLight}</span>
                 </button>
@@ -284,13 +275,11 @@ export const TasHud: React.FC<TasHudProps> = ({
                   onDragStart={(e) => startDrag(e, { type: 'flare' })}
                   onDragEnd={endDrag}
                   onClick={() => toggleTool({ type: 'flare' })}
-                  title="Cermin Flaring (1.5x koin 2 menit) — klik lalu tap toples, atau geser ke toples"
+                  title="Cermin Flaring (1,5× koin 2 menit) — klik lalu tap toples, atau geser ke toples"
                 >
-                  <span className="hotbar-ico cyan">
-                    <Eye size={18} color="#0c4a6e" />
-                  </span>
+                  <img src="/assets/icon_mirror.png" alt="Cermin" className="hotbar-img" />
                   <span className="hotbar-label">Cermin</span>
-                  <span className="hotbar-qty">1.5x</span>
+                  <span className="hotbar-qty">1,5×</span>
                 </button>
               )}
 
@@ -347,16 +336,7 @@ export const TasHud: React.FC<TasHudProps> = ({
                       onClick={() => toggleTool({ type: 'fish', fishId: f.id })}
                       title={`${f.name} (${RARITY_LABELS[f.rarity]} • ${isEgg ? 'Telur' : STAGE_LABELS[f.stage]}) — geser atau tap toples kosong`}
                     >
-                      {isEgg ? (
-                        <img src="/assets/icon_egg.png" alt="Telur" className="hotbar-img" />
-                      ) : (
-                        <span
-                          className="fish-orb"
-                          style={{
-                            background: `radial-gradient(circle at 35% 35%, ${f.accentColor}, ${f.primaryColor})`,
-                          }}
-                        />
-                      )}
+                      <FishThumb fish={f} isEgg={isEgg} size={32} />
                       <span className="hotbar-label">{f.name}</span>
                       <button
                         className="fish-sell-mini"

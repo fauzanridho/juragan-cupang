@@ -81,7 +81,7 @@ export const HudBar: React.FC<HudBarProps> = ({ onOpenModal }) => {
           <div className="brand">
             <img src="/assets/mascot_betta.png" alt="Juragan Cupang" className="brand-logo" />
             <div>
-              <h1>Juragan Cupang</h1>
+              <div className="brand-title-row"><h1>Juragan Cupang</h1><span className="beta-stamp">BETA</span></div>
               <div className="brand-sub">Rak Toples • Tas • Pasar</div>
             </div>
           </div>

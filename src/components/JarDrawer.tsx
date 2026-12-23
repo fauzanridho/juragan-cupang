@@ -16,6 +16,7 @@ import {
   getMarketPriceBand,
 } from '../engine/economy';
 import { useGameStore } from '../store/useGameStore';
+import { FishThumb } from './FishThumb';
 import {
   X,
   Droplet,
@@ -117,19 +118,7 @@ export const JarDrawer: React.FC<JarDrawerProps> = ({ onOpenFishShop }) => {
                 borderColor: RARITY_BORDER[fish.rarity],
               }}
             >
-              {isEgg ? (
-                <img src="/assets/icon_egg.png" alt="Telur" style={{ width: 20, height: 20, objectFit: 'contain' }} />
-              ) : (
-                <span
-                  style={{
-                    width: 15,
-                    height: 15,
-                    borderRadius: '50%',
-                    background: `radial-gradient(circle at 35% 35%, ${fish.accentColor}, ${fish.primaryColor})`,
-                    border: '1.5px solid #3c281b',
-                  }}
-                />
-              )}
+              <FishThumb fish={fish} isEgg={isEgg} size={28} />
             </span>
           ) : (
             <span className="rarity-slot sm" style={{ background: 'var(--paper-warm)' }}>
@@ -203,20 +192,44 @@ export const JarDrawer: React.FC<JarDrawerProps> = ({ onOpenFishShop }) => {
           <div className="status-meters">
             {fish && !isEgg && (
               <>
-                <div className="meter-pill" title={`Kualitas Air: ${Math.round(jar.water)}%`}>
-                  <Droplet size={12} color="#235789" />
+                <div
+                  className={`meter-pill ${jar.water < 35 ? 'low' : ''}`}
+                  title={`Kualitas Air: ${Math.round(jar.water)}%`}
+                >
+                  <Droplet size={12} color={jar.water < 35 ? '#dc2626' : '#235789'} />
                   <div className="meter-track">
-                    <span style={{ width: `${jar.water}%`, background: '#235789' }} />
+                    <span
+                      style={{
+                        width: `${jar.water}%`,
+                        background: jar.water < 35 ? '#dc2626' : '#235789',
+                      }}
+                    />
                   </div>
                   <span>{Math.round(jar.water)}%</span>
                 </div>
-                <div className="meter-pill" title={`Kenyang: ${Math.round(jar.hunger)}%`}>
-                  <Utensils size={12} color="#b45309" />
+                <div
+                  className={`meter-pill ${jar.hunger < 25 ? 'low' : ''}`}
+                  title={`Kenyang: ${Math.round(jar.hunger)}%`}
+                >
+                  <Utensils size={12} color={jar.hunger < 25 ? '#dc2626' : '#b45309'} />
                   <div className="meter-track">
-                    <span style={{ width: `${jar.hunger}%`, background: '#d98218' }} />
+                    <span
+                      style={{
+                        width: `${jar.hunger}%`,
+                        background: jar.hunger < 25 ? '#dc2626' : '#d98218',
+                      }}
+                    />
                   </div>
                   <span>{Math.round(jar.hunger)}%</span>
                 </div>
+                {(jar.water < 35 || jar.hunger < 25) && (
+                  <span
+                    className="chip rose"
+                    title="Air < 35% atau Kenyang < 25%: hasil koin sementara 0,4×"
+                  >
+                    0,4×
+                  </span>
+                )}
                 {isKetapangActive && (
                   <span className="chip amber">Ketapang {fmtTime(jar.ketapangUntil - now)}</span>
                 )}

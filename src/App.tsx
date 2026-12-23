@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Coins, Lock, Megaphone, Sparkles, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Coins, Droplet, Lock, Megaphone, Sparkles, Utensils, X } from 'lucide-react';
 import { AdminModal } from './components/AdminModal';
 import { AuthModal } from './components/AuthModal';
 import { ActiveModal, HudBar } from './components/HudBar';
@@ -286,6 +286,8 @@ export function App() {
     const isKetapang = now < jar.ketapangUntil;
     const isFlaring = now < jar.flareUntil;
     const isEgg = Boolean(fish?.isEggPending || (fish?.hatchesAt && fish.hatchesAt > now));
+    const needsWater = Boolean(fish && !isEgg && !fish.isListed && jar.water < 35);
+    const needsFood = Boolean(fish && !isEgg && !fish.isListed && jar.hunger < 25);
     const jarPops = pops.filter((p) => p.jarId === jar.id);
     const targetable = isTargetableJar(jar, activeTool);
     const isDragOver = dragOverJarId === jar.id && targetable;
@@ -313,6 +315,24 @@ export function App() {
           {pending >= 1 && !activeTool && (
             <div className="harvest-chip" style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
               <Coins size={11} /> +{pending.toLocaleString('id-ID')}
+            </div>
+          )}
+
+          {(needsWater || needsFood) && !activeTool && (
+            <div
+              className="care-alerts"
+              title={`${needsWater ? 'Air keruh (<35%)' : ''}${needsWater && needsFood ? ' & ' : ''}${needsFood ? 'Lapar (<25%)' : ''} — hasil koin 0,4×`}
+            >
+              {needsWater && (
+                <span className="care-dot water" aria-label="Perlu ganti air">
+                  <Droplet size={11} />
+                </span>
+              )}
+              {needsFood && (
+                <span className="care-dot food" aria-label="Perlu diberi makan">
+                  <Utensils size={11} />
+                </span>
+              )}
             </div>
           )}
 
@@ -384,10 +404,10 @@ export function App() {
             <>
               <div className="jar-bars">
                 <div className="mini-bar" title={`Air: ${Math.round(jar.water)}%`}>
-                  <span style={{ width: `${jar.water}%`, background: '#235789' }} />
+                  <span style={{ width: `${jar.water}%`, background: needsWater ? '#dc2626' : '#235789' }} />
                 </div>
                 <div className="mini-bar" title={`Kenyang: ${Math.round(jar.hunger)}%`}>
-                  <span style={{ width: `${jar.hunger}%`, background: '#d98218' }} />
+                  <span style={{ width: `${jar.hunger}%`, background: needsFood ? '#dc2626' : '#d98218' }} />
                 </div>
               </div>
               {(isKetapang || isFlaring || jar.hasFilter || jar.hasLed || fish.mutation !== 'normal' || fish.isListed) && (
@@ -573,12 +593,21 @@ export function App() {
                   selectJar(jars[idx].id);
                 }}
               >
-                {jars.map((j, idx) => (
-                  <option key={j.id} value={idx}>
-                    Toples #{j.slotIndex + 1} —{' '}
-                    {j.fish ? `${j.fish.name} (${RARITY_LABELS[j.fish.rarity]})` : 'Kosong'}
-                  </option>
-                ))}
+                {jars.map((j, idx) => {
+                  const jNeedsCare =
+                    j.fish &&
+                    !j.fish.isEggPending &&
+                    !(j.fish.hatchesAt && j.fish.hatchesAt > now) &&
+                    (j.water < 35 || j.hunger < 25);
+                  return (
+                    <option key={j.id} value={idx}>
+                      Toples #{j.slotIndex + 1} —{' '}
+                      {j.fish
+                        ? `${j.fish.name} (${RARITY_LABELS[j.fish.rarity]})${jNeedsCare ? ' • Perlu rawat' : ''}`
+                        : 'Kosong'}
+                    </option>
+                  );
+                })}
               </select>
               <button
                 className="btn-ico sm"

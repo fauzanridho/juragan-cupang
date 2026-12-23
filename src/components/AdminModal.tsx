@@ -13,7 +13,6 @@ import {
 } from 'lucide-react';
 import { MUTATION_LABELS, RARITY_LABELS, WEATHER_CATALOG } from '../data/catalog';
 import { updateGlobalEventConfig } from '../services/cloudService';
-import { isSupabaseConfigured } from '../services/supabaseClient';
 import { useGameStore } from '../store/useGameStore';
 import { EventShopItem, MutationType, Rarity, WeatherType } from '../types/game';
 
@@ -43,7 +42,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
   const [eventIncomeMult, setEventIncomeMult] = useState(globalEvent.eventIncomeMult);
   const [eventShopItems, setEventShopItems] = useState<EventShopItem[]>(globalEvent.eventShopItems);
 
-  const [eggLabel, setEggLabel] = useState('Telur Event Mythic');
+  const [eggLabel, setEggLabel] = useState('Telur Event Spesial');
   const [eggCost, setEggCost] = useState(1200);
   const [eggRarity, setEggRarity] = useState<Rarity>('epic');
   const [eggMutation, setEggMutation] = useState<MutationType>('normal');
@@ -54,10 +53,10 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
       <div className="overlay" onClick={onClose}>
         <div className="modal" style={{ maxWidth: 400 }} onClick={(e) => e.stopPropagation()}>
           <div className="modal-header">
-            <h2><Shield size={18} color="#b8442a" /> Akses Ditolak</h2>
+            <h2><Shield size={18} color="#b8442a" /> Akses Dibatasi</h2>
             <button className="btn-ico" onClick={onClose}><X size={15} /></button>
           </div>
-          <div className="mini-muted">Halaman ini khusus akun dengan role Admin.</div>
+          <div className="mini-muted">Panel ini hanya dapat diakses oleh pengelola.</div>
         </div>
       </div>
     );
@@ -85,7 +84,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
     };
     const res = await updateGlobalEventConfig(nextCfg);
     if (!res.ok) {
-      showToast(`Gagal simpan ke Supabase: ${res.error}`, 'warn');
+      showToast(`Gagal menyimpan perubahan: ${res.error}`, 'warn');
     } else {
       applyGlobalEvent(nextCfg);
       showToast(toastMsg, 'success');
@@ -103,7 +102,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
       eventBanner,
       eventIncomeMult,
       eventShopItems,
-      `Cuaca global diatur ke ${WEATHER_CATALOG[weatherType].label} (${durationMin} menit)!`
+      `Cuaca global diatur ke ${WEATHER_CATALOG[weatherType].label} (${durationMin} menit).`
     );
   };
 
@@ -166,11 +165,11 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
       <div className="modal" style={{ maxWidth: 620 }} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <h2>
-            <Shield size={19} color="#6d28d9" /> Admin Panel
+            <Shield size={19} color="#6d28d9" /> Panel Pengelola
           </h2>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span className={`chip ${isSupabaseConfigured ? 'cyan' : 'amber'}`}>
-              {isSupabaseConfigured ? 'Live Realtime' : 'Mode Lokal'}
+            <span className={`chip ${globalEvent.eventActive ? 'purple' : ''}`}>
+              {globalEvent.eventActive ? 'Event Aktif' : 'Standby'}
             </span>
             <button className="btn-ico" aria-label="Tutup" onClick={onClose}>
               <X size={15} />
@@ -178,8 +177,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
           </div>
         </div>
 
-        {/* 1. Kontrol Cuaca Global */}
-        <div className="section-label">1. Kontrol Cuaca Global</div>
+        <div className="section-label">1. Cuaca Global</div>
         <div className="admin-card">
           <div className="admin-weather-grid">
             {WEATHER_OPTIONS.map((w) => {
@@ -217,8 +215,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
           </div>
         </div>
 
-        {/* 2. Event Global & Multiplier */}
-        <div className="section-label">2. Event Global & Banner Pengumuman</div>
+        <div className="section-label">2. Event Global & Pengumuman</div>
         <div className="admin-card">
           <div className="admin-row">
             <label className="demo-admin-check" style={{ margin: 0 }}>
@@ -235,17 +232,17 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
               value={eventIncomeMult}
               onChange={(e) => setEventIncomeMult(Number(e.target.value))}
             >
-              <option value={1}>Koin 1x (Normal)</option>
-              <option value={1.5}>Koin 1.5x</option>
-              <option value={2}>Koin 2x</option>
-              <option value={3}>Koin 3x</option>
+              <option value={1}>Koin 1× (Normal)</option>
+              <option value={1.5}>Koin 1,5×</option>
+              <option value={2}>Koin 2×</option>
+              <option value={3}>Koin 3×</option>
             </select>
           </div>
           <div className="admin-row">
             <input
               className="select-input"
               type="text"
-              placeholder="Contoh: Event Malam Minggu! Koin 2x + Telur Mythic hadir di Toko!"
+              placeholder="Pengumuman event untuk semua pemain..."
               value={eventBanner}
               onChange={(e) => setEventBanner(e.target.value)}
             />
@@ -255,8 +252,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
           </div>
         </div>
 
-        {/* 3. Telur Spesial Event di Toko */}
-        <div className="section-label">3. Telur Event di Toko Telur</div>
+        <div className="section-label">3. Telur Event di Toko</div>
         <div className="admin-card">
           <div className="admin-egg-form">
             <input

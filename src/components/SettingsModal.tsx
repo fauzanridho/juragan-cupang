@@ -139,7 +139,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         <div className="section-label">Data Permainan</div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-          <span className="mini-muted">Ulang dari awal jika ingin tes progres baru.</span>
+          <span className="mini-muted">Hapus progres lokal dan mulai rak baru dari awal.</span>
           {!confirmReset ? (
             <button className="btn compact danger" onClick={() => setConfirmReset(true)}>
               <RotateCcw size={13} /> Reset
@@ -161,6 +161,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </button>
             </div>
           )}
+        </div>
+
+        <div className="settings-footer">
+          <span>Juragan Cupang</span>
+          <span className="beta-stamp">BETA 1.0</span>
         </div>
       </div>
     </div>

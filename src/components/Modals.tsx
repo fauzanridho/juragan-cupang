@@ -8,38 +8,29 @@ import {
   MAX_BREED_COUNT,
   MAX_SLOTS,
   MUTATION_LABELS,
-  PATTERN_LABELS,
   RARITY_BG,
   RARITY_BORDER,
-  RARITY_COLORS,
   RARITY_LABELS,
   RARITY_ORDER,
-  STAGE_LABELS,
   TAIL_LABELS,
   UPGRADE_COSTS,
   WEATHER_CATALOG,
 } from '../data/catalog';
-import { getFishSellValue } from '../engine/economy';
 import { useGameStore } from '../store/useGameStore';
 import {
   RefreshCw,
   X,
   Egg,
   Wrench,
-  Backpack,
   Heart,
   ArrowLeftRight,
-  Bug,
   Coins,
   Sparkles,
-  BookOpen,
-  Plus,
   Check,
-  ShoppingBag,
-  Wind,
-  Lightbulb,
+  LayoutGrid,
 } from 'lucide-react';
 import { Rarity } from '../types/game';
+import { FishThumb } from './FishThumb';
 
 interface ModalProps {
   onClose: () => void;
@@ -79,10 +70,10 @@ export const FishShopModal: React.FC<ModalProps> = ({ onClose }) => {
     <div className="overlay" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h2><Egg size={19} color="#235789" /> Telur & Ikan</h2>
+          <h2><Egg size={19} color="#235789" /> Toko Telur & Ikan</h2>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <span className="mini-muted">{mm}:{ss}</span>
-            <button className="btn compact" title="Reroll Stok" onClick={rerollShop}>
+            <button className="btn compact" title="Acak Ulang Stok" onClick={rerollShop}>
               <RefreshCw size={13} /> <CoinPrice value={rerollCost} />
             </button>
             <button className="btn-ico" aria-label="Tutup" onClick={onClose}><X size={15} /></button>
@@ -105,7 +96,7 @@ export const FishShopModal: React.FC<ModalProps> = ({ onClose }) => {
                   }}
                 >
                   <div className="slot-visual">
-                    <img src="/assets/icon_egg.png" alt={ev.label} style={{ width: 42, height: 42, objectFit: 'contain' }} />
+                    <img src="/assets/icon_egg.png" alt={ev.label} className="shop-art-img" />
                     <span className="qty-badge" style={{ background: '#ede9fe', color: '#5b21b6' }}>Event</span>
                   </div>
                   <div className="slot-info">
@@ -143,25 +134,16 @@ export const FishShopModal: React.FC<ModalProps> = ({ onClose }) => {
               >
                 <div className="slot-visual">
                   {item.kind === 'egg' ? (
-                    <img src="/assets/icon_egg.png" alt="Telur" style={{ width: 42, height: 42, objectFit: 'contain' }} />
+                    <img src="/assets/icon_egg.png" alt="Telur" className="shop-art-img" />
                   ) : (
-                    <span
-                      style={{
-                        width: 38,
-                        height: 38,
-                        borderRadius: '50%',
-                        background: `radial-gradient(circle at 35% 35%, ${item.fishPreview!.accentColor}, ${item.fishPreview!.primaryColor})`,
-                        border: '2.5px solid #3c281b',
-                        boxShadow: '0 3px 0 rgba(43,30,22,0.2)',
-                      }}
-                    />
+                    <FishThumb fish={item.fishPreview!} size={46} />
                   )}
                 </div>
                 <div className="slot-info">
                   <div className="slot-name">{item.kind === 'egg' ? 'Telur Acak' : item.fishPreview!.name}</div>
                   <div className="slot-meta">
                     {item.kind === 'egg'
-                      ? '30d • C–M'
+                      ? '30d • Common–Mythic'
                       : `${RARITY_LABELS[rarity]} • ${TAIL_LABELS[item.fishPreview!.tail]}`}
                   </div>
                 </div>
@@ -196,16 +178,16 @@ export const EquipShopModal: React.FC<ModalProps> = ({ onClose }) => {
     <div className="overlay" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h2><Wrench size={19} color="#9c590c" /> Alat & Pakan</h2>
+          <h2><Wrench size={19} color="#9c590c" /> Toko Alat & Pakan</h2>
           <button className="btn-ico" aria-label="Tutup" onClick={onClose}><X size={15} /></button>
         </div>
 
-        <div className="section-label">Pakan & Obat (Tas)</div>
+        <div className="section-label">Pakan & Obat (Masuk Tas)</div>
         <div className="slot-grid equip-grid">
           <div className="slot-card">
             <div className="slot-visual">
-              <img src="/assets/icon_pellet.png" alt="Pelet" style={{ width: 38, height: 38, objectFit: 'contain' }} />
-              <span className="qty-badge">×{inventory.pellet}</span>
+              <img src="/assets/icon_pellet.png" alt="Pelet" className="shop-art-img" />
+              {inventory.pellet > 0 && <span className="qty-badge">×{inventory.pellet}</span>}
             </div>
             <div className="slot-info">
               <div className="slot-name">Pelet</div>
@@ -223,12 +205,12 @@ export const EquipShopModal: React.FC<ModalProps> = ({ onClose }) => {
 
           <div className="slot-card">
             <div className="slot-visual">
-              <span className="icon-badge amber"><Bug size={22} color="#78350f" /></span>
-              <span className="qty-badge">×{inventory.jentik}</span>
+              <img src="/assets/icon_jentik.png" alt="Jentik" className="shop-art-img" />
+              {inventory.jentik > 0 && <span className="qty-badge">×{inventory.jentik}</span>}
             </div>
             <div className="slot-info">
               <div className="slot-name">Jentik</div>
-              <div className="slot-meta">2x tumbuh</div>
+              <div className="slot-meta">2× tumbuh</div>
             </div>
             <div className="slot-actions">
               <button className="btn compact primary" onClick={() => buyConsumable('jentik', 1)}>
@@ -242,12 +224,12 @@ export const EquipShopModal: React.FC<ModalProps> = ({ onClose }) => {
 
           <div className="slot-card">
             <div className="slot-visual">
-              <img src="/assets/icon_ketapang.png" alt="Ketapang" style={{ width: 38, height: 38, objectFit: 'contain' }} />
-              <span className="qty-badge">×{inventory.ketapang}</span>
+              <img src="/assets/icon_ketapang.png" alt="Ketapang" className="shop-art-img" />
+              {inventory.ketapang > 0 && <span className="qty-badge">×{inventory.ketapang}</span>}
             </div>
             <div className="slot-info">
               <div className="slot-name">Ketapang</div>
-              <div className="slot-meta">1.5x • 5m</div>
+              <div className="slot-meta">1,5× • 5m</div>
             </div>
             <div className="slot-actions">
               <button className="btn compact primary" onClick={() => buyConsumable('ketapang', 1)}>
@@ -260,21 +242,29 @@ export const EquipShopModal: React.FC<ModalProps> = ({ onClose }) => {
           </div>
         </div>
 
-        <div className="section-label">Alat & Slot (Masuk Tas)</div>
+        <div className="section-label">Alat & Slot Rak</div>
         <div className="slot-grid">
           <div className="slot-card">
+            <div className="slot-visual">
+              <span className="icon-badge amber">
+                <LayoutGrid size={20} color="#78350f" />
+              </span>
+            </div>
             <div className="slot-info">
               <div className="slot-name">Slot #{unlockedSlots + 1}</div>
-              <div className="slot-meta">{unlockedSlots}/{MAX_SLOTS}</div>
+              <div className="slot-meta">{unlockedSlots}/{MAX_SLOTS} toples</div>
             </div>
             <button className="btn compact amber full" disabled={unlockedSlots >= MAX_SLOTS} onClick={buyNextSlot}>
               {unlockedSlots >= MAX_SLOTS ? <Check size={14} /> : <CoinPrice value={nextSlotCost} />}
             </button>
           </div>
           <div className="slot-card">
+            <div className="slot-visual">
+              <img src="/assets/icon_mirror.png" alt="Cermin" className="shop-art-img" />
+            </div>
             <div className="slot-info">
               <div className="slot-name">Cermin</div>
-              <div className="slot-meta">Alat Tas • 1.5x</div>
+              <div className="slot-meta">Flaring 1,5×</div>
             </div>
             <button className="btn compact emerald full" disabled={tankUpgrades.mirror} onClick={() => buyUpgrade('mirror')}>
               {tankUpgrades.mirror ? <Check size={14} /> : <CoinPrice value={UPGRADE_COSTS.mirror} />}
@@ -282,14 +272,12 @@ export const EquipShopModal: React.FC<ModalProps> = ({ onClose }) => {
           </div>
           <div className="slot-card">
             <div className="slot-visual">
-              <span className="icon-badge" style={{ background: '#ccfbf1' }}>
-                <Wind size={20} color="#0f766e" />
-              </span>
+              <img src="/assets/icon_filter.png" alt="Filter" className="shop-art-img" />
               {inventory.filter > 0 && <span className="qty-badge">×{inventory.filter}</span>}
             </div>
             <div className="slot-info">
               <div className="slot-name">Filter</div>
-              <div className="slot-meta">Per toples • +60% air</div>
+              <div className="slot-meta">Air awet +60%</div>
             </div>
             <button className="btn compact emerald full" onClick={() => buyUpgrade('filter')}>
               <CoinPrice value={UPGRADE_COSTS.filter} />
@@ -297,185 +285,18 @@ export const EquipShopModal: React.FC<ModalProps> = ({ onClose }) => {
           </div>
           <div className="slot-card">
             <div className="slot-visual">
-              <span className="icon-badge" style={{ background: '#fef3c7' }}>
-                <Lightbulb size={20} color="#b45309" />
-              </span>
+              <img src="/assets/icon_led.png" alt="Lampu LED" className="shop-art-img" />
               {inventory.ledLight > 0 && <span className="qty-badge">×{inventory.ledLight}</span>}
             </div>
             <div className="slot-info">
               <div className="slot-name">Lampu LED</div>
-              <div className="slot-meta">Per toples • 1.25x</div>
+              <div className="slot-meta">Bonus 1,25×</div>
             </div>
             <button className="btn compact emerald full" onClick={() => buyUpgrade('ledLight')}>
               <CoinPrice value={UPGRADE_COSTS.ledLight} />
             </button>
           </div>
         </div>
-      </div>
-    </div>
-  );
-};
-
-interface BagModalProps extends ModalProps {
-  onOpenEquipShop: () => void;
-}
-
-/** Tas Penyimpanan (Grid visual berbasis rarity) */
-export const BagModal: React.FC<BagModalProps> = ({ onClose, onOpenEquipShop }) => {
-  const [tab, setTab] = useState<'fish' | 'items' | 'codex'>('fish');
-  const storedFish = useGameStore((s) => s.storedFish);
-  const inventory = useGameStore((s) => s.inventory);
-  const jars = useGameStore((s) => s.jars);
-  const collectionLog = useGameStore((s) => s.collectionLog);
-  const placeFishFromStorage = useGameStore((s) => s.placeFishFromStorage);
-  const sellStoredFish = useGameStore((s) => s.sellStoredFish);
-
-  const hasEmptyJar = jars.some((j) => !j.fish);
-
-  return (
-    <div className="overlay" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <h2><Backpack size={19} color="#1e6b52" /> Tas</h2>
-          <button className="btn-ico" aria-label="Tutup" onClick={onClose}><X size={15} /></button>
-        </div>
-
-        <div className="tab-row">
-          <button className={`tab-btn ${tab === 'fish' ? 'active' : ''}`} onClick={() => setTab('fish')}>
-            Ikan ({storedFish.length})
-          </button>
-          <button className={`tab-btn ${tab === 'items' ? 'active' : ''}`} onClick={() => setTab('items')}>
-            Item
-          </button>
-          <button className={`tab-btn ${tab === 'codex' ? 'active' : ''}`} onClick={() => setTab('codex')}>
-            <BookOpen size={13} /> {collectionLog.length} (+{collectionLog.length * 3}%)
-          </button>
-        </div>
-
-        {tab === 'fish' && (
-          storedFish.length === 0 ? (
-            <div className="mini-muted" style={{ padding: '16px 4px', textAlign: 'center' }}>
-              Tas ikan kosong.
-            </div>
-          ) : (
-            <div className="slot-grid">
-              {storedFish.map((f) => {
-                const isEgg = Boolean(f.isEggPending || (f.hatchesAt && f.hatchesAt > Date.now()));
-                const sellVal = getFishSellValue(f);
-                return (
-                  <div
-                    className="slot-card"
-                    key={f.id}
-                    style={{
-                      background: RARITY_BG[f.rarity],
-                      borderColor: RARITY_BORDER[f.rarity],
-                    }}
-                  >
-                    <div className="slot-visual">
-                      {isEgg ? (
-                        <img src="/assets/icon_egg.png" alt="Telur" style={{ width: 40, height: 40, objectFit: 'contain' }} />
-                      ) : (
-                        <span
-                          style={{
-                            width: 36,
-                            height: 36,
-                            borderRadius: '50%',
-                            background: `radial-gradient(circle at 35% 35%, ${f.accentColor}, ${f.primaryColor})`,
-                            border: '2.5px solid #3c281b',
-                          }}
-                        />
-                      )}
-                    </div>
-                    <div className="slot-info">
-                      <div className="slot-name">{f.name}</div>
-                      <div className="slot-meta">
-                        {isEgg ? 'Telur' : `${STAGE_LABELS[f.stage]} • G${f.generation}`}
-                      </div>
-                    </div>
-                    <div className="slot-actions">
-                      <button
-                        className="btn-ico emerald"
-                        title={hasEmptyJar ? 'Taruh di Toples' : 'Toples Penuh'}
-                        aria-label="Taruh di Toples"
-                        disabled={!hasEmptyJar}
-                        onClick={() => placeFishFromStorage(f.id)}
-                      >
-                        <Plus size={15} />
-                      </button>
-                      <button
-                        className="btn compact danger"
-                        title={`Jual (${sellVal.coins})`}
-                        aria-label="Jual"
-                        onClick={() => sellStoredFish(f.id)}
-                      >
-                        <CoinPrice value={sellVal.coins} />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )
-        )}
-
-        {tab === 'items' && (
-          <>
-            <div className="slot-grid">
-              <div className="slot-card">
-                <div className="slot-visual">
-                  <img src="/assets/icon_pellet.png" alt="Pelet" style={{ width: 40, height: 40, objectFit: 'contain' }} />
-                  <span className="qty-badge">×{inventory.pellet}</span>
-                </div>
-                <div className="slot-name">Pelet</div>
-              </div>
-              <div className="slot-card">
-                <div className="slot-visual">
-                  <span className="icon-badge amber"><Bug size={22} color="#78350f" /></span>
-                  <span className="qty-badge">×{inventory.jentik}</span>
-                </div>
-                <div className="slot-name">Jentik</div>
-              </div>
-              <div className="slot-card">
-                <div className="slot-visual">
-                  <img src="/assets/icon_ketapang.png" alt="Ketapang" style={{ width: 40, height: 40, objectFit: 'contain' }} />
-                  <span className="qty-badge">×{inventory.ketapang}</span>
-                </div>
-                <div className="slot-name">Ketapang</div>
-              </div>
-            </div>
-            <div style={{ marginTop: 10, display: 'flex', justifyContent: 'flex-end' }}>
-              <button className="btn compact primary" onClick={onOpenEquipShop}>
-                <ShoppingBag size={13} /> Alat & Pakan
-              </button>
-            </div>
-          </>
-        )}
-
-        {tab === 'codex' && (
-          <div className="slot-grid">
-            {collectionLog.map((key) => {
-              const [rarityRaw, tail, pattern] = key.split(':');
-              const rarity = (rarityRaw as Rarity) || 'common';
-              return (
-                <div
-                  className="slot-card"
-                  key={key}
-                  style={{
-                    background: RARITY_BG[rarity],
-                    borderColor: RARITY_BORDER[rarity],
-                  }}
-                >
-                  <div className="slot-name" style={{ color: 'var(--ink)' }}>
-                    {RARITY_LABELS[rarity] ?? rarityRaw}
-                  </div>
-                  <div className="slot-meta">
-                    {TAIL_LABELS[tail as keyof typeof TAIL_LABELS] ?? tail} • {PATTERN_LABELS[pattern as keyof typeof PATTERN_LABELS] ?? pattern}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
       </div>
     </div>
   );
@@ -544,18 +365,48 @@ export const BreedingModal: React.FC<ModalProps> = ({ onClose }) => {
 
   return (
     <div className="overlay" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+      <div className="modal" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h2><Heart size={19} color="#b8442a" /> Kawin</h2>
+          <h2><Heart size={19} color="#b8442a" /> Bak Kawin</h2>
           <button className="btn-ico" aria-label="Tutup" onClick={onClose}><X size={15} /></button>
         </div>
 
         {eligible.length < 2 ? (
-          <div className="mini-muted" style={{ padding: '12px 4px', textAlign: 'center' }}>
-            Butuh min 2 ikan Dewasa (kawin &lt; 3x) di rak atau tas.
+          <div className="mini-muted" style={{ padding: '16px 4px', textAlign: 'center' }}>
+            Butuh minimal 2 cupang Dewasa (kawin &lt; 3×) di rak atau tas.
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {parentA && parentB && (
+              <div className="breed-stage">
+                <div
+                  className="breed-parent-card"
+                  style={{
+                    background: RARITY_BG[parentA.fish.rarity],
+                    borderColor: RARITY_BORDER[parentA.fish.rarity],
+                  }}
+                >
+                  <FishThumb fish={parentA.fish} size={44} />
+                  <div className="slot-name">{parentA.fish.name}</div>
+                  <div className="slot-meta">G{parentA.fish.generation} • {parentA.fish.breedCount}/3</div>
+                </div>
+                <span className="breed-heart-badge">
+                  <Heart size={16} color="#fffaf0" fill="#fffaf0" />
+                </span>
+                <div
+                  className="breed-parent-card"
+                  style={{
+                    background: RARITY_BG[parentB.fish.rarity],
+                    borderColor: RARITY_BORDER[parentB.fish.rarity],
+                  }}
+                >
+                  <FishThumb fish={parentB.fish} size={44} />
+                  <div className="slot-name">{parentB.fish.name}</div>
+                  <div className="slot-meta">G{parentB.fish.generation} • {parentB.fish.breedCount}/3</div>
+                </div>
+              </div>
+            )}
+
             <select className="select-input" value={refA} onChange={(e) => setRefA(e.target.value)}>
               {eligible.map((p) => (
                 <option key={p.ref} value={p.ref}>
@@ -591,7 +442,7 @@ export const BreedingModal: React.FC<ModalProps> = ({ onClose }) => {
                 if (breedPair(refA, refB)) onClose();
               }}
             >
-              <Heart size={14} /> <CoinPrice value={cost} size={13} />
+              <Heart size={14} /> Kawinkan • <CoinPrice value={cost} size={13} />
             </button>
           </div>
         )}
@@ -609,7 +460,7 @@ export const MarketModal: React.FC<ModalProps> = ({ onClose }) => {
     <div className="overlay" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h2><ArrowLeftRight size={19} color="#235789" /> Pasar</h2>
+          <h2><ArrowLeftRight size={19} color="#235789" /> Pasar Cupang</h2>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <span className="mini-muted">Pajak {Math.round(MARKET_TAX_RATE * 100)}%</span>
             <button className="btn-ico" aria-label="Tutup" onClick={onClose}><X size={15} /></button>
@@ -617,8 +468,8 @@ export const MarketModal: React.FC<ModalProps> = ({ onClose }) => {
         </div>
 
         {listings.length === 0 ? (
-          <div className="mini-muted" style={{ padding: '12px 4px', textAlign: 'center' }}>
-            Belum ada listing.
+          <div className="mini-muted" style={{ padding: '16px 4px', textAlign: 'center' }}>
+            Belum ada cupang dijual di Pasar.
           </div>
         ) : (
           <div className="slot-grid">
@@ -632,15 +483,7 @@ export const MarketModal: React.FC<ModalProps> = ({ onClose }) => {
                 }}
               >
                 <div className="slot-visual">
-                  <span
-                    style={{
-                      width: 36,
-                      height: 36,
-                      borderRadius: '50%',
-                      background: `radial-gradient(circle at 35% 35%, ${m.fish.accentColor}, ${m.fish.primaryColor})`,
-                      border: '2.5px solid #3c281b',
-                    }}
-                  />
+                  <FishThumb fish={m.fish} size={46} />
                 </div>
                 <div className="slot-info">
                   <div className="slot-name">{m.fish.name}</div>

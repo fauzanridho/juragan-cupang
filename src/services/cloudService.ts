@@ -7,7 +7,6 @@ import {
 } from '../types/game';
 import { isSupabaseConfigured, supabase } from './supabaseClient';
 
-const LOCAL_SESSION_KEY = 'juragan-cupang-local-session-v1';
 const LOCAL_EVENT_KEY = 'juragan-cupang-global-event-v1';
 
 export const DEFAULT_GLOBAL_EVENT: GlobalEventConfig = {
@@ -37,132 +36,93 @@ function mapRowToGlobalEvent(row: Record<string, unknown>): GlobalEventConfig {
 }
 
 export async function getCurrentSession(): Promise<UserSession | null> {
-  if (isSupabaseConfigured && supabase) {
-    const { data } = await supabase.auth.getSession();
-    const user = data.session?.user;
-    if (!user) return null;
+  if (!isSupabaseConfigured || !supabase) return null;
 
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('username, role')
-      .eq('id', user.id)
-      .maybeSingle();
+  const { data } = await supabase.auth.getSession();
+  const user = data.session?.user;
+  if (!user) return null;
 
-    return {
-      id: user.id,
-      email: user.email ?? '',
-      username:
-        (profile?.username as string | undefined) ||
-        (user.user_metadata?.username as string | undefined) ||
-        (user.email ? user.email.split('@')[0] : 'Juragan'),
-      role: profile?.role === 'admin' ? 'admin' : 'player',
-      mode: 'supabase',
-    };
-  }
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('username, role')
+    .eq('id', user.id)
+    .maybeSingle();
 
-  try {
-    const raw = localStorage.getItem(LOCAL_SESSION_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw) as UserSession;
-  } catch {
-    return null;
-  }
+  return {
+    id: user.id,
+    email: user.email ?? '',
+    username:
+      (profile?.username as string | undefined) ||
+      (user.user_metadata?.username as string | undefined) ||
+      (user.email ? user.email.split('@')[0] : 'Juragan'),
+    role: profile?.role === 'admin' ? 'admin' : 'player',
+    mode: 'supabase',
+  };
 }
 
 export async function signInWithEmail(
   email: string,
-  password: string,
-  demoAsAdmin = false
+  password: string
 ): Promise<{ session: UserSession | null; error?: string }> {
   const cleanEmail = email.trim().toLowerCase();
   if (!cleanEmail || !password) {
     return { session: null, error: 'Email dan kata sandi wajib diisi.' };
   }
 
-  if (isSupabaseConfigured && supabase) {
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: cleanEmail,
-      password,
-    });
-    if (error || !data.user) {
-      return { session: null, error: error?.message || 'Gagal login.' };
-    }
-    const session = await getCurrentSession();
-    return { session };
+  if (!isSupabaseConfigured || !supabase) {
+    return { session: null, error: 'Layanan akun sedang tidak tersedia. Coba lagi nanti.' };
   }
 
-  const localSession: UserSession = {
-    id: `local-${cleanEmail}`,
+  const { data, error } = await supabase.auth.signInWithPassword({
     email: cleanEmail,
-    username: cleanEmail.split('@')[0] || 'Juragan',
-    role: demoAsAdmin ? 'admin' : 'player',
-    mode: 'local',
-  };
-  try {
-    localStorage.setItem(LOCAL_SESSION_KEY, JSON.stringify(localSession));
-  } catch {
-    // ignore
+    password,
+  });
+  if (error || !data.user) {
+    return { session: null, error: error?.message || 'Email atau kata sandi salah.' };
   }
-  return { session: localSession };
+  const session = await getCurrentSession();
+  return { session };
 }
 
 export async function signUpWithEmail(
   email: string,
   password: string,
-  username: string,
-  demoAsAdmin = false
+  username: string
 ): Promise<{ session: UserSession | null; message?: string; error?: string }> {
   const cleanEmail = email.trim().toLowerCase();
   const cleanName = username.trim() || cleanEmail.split('@')[0] || 'Juragan';
   if (!cleanEmail || password.length < 6) {
-    return { session: null, error: 'Email valid & kata sandi min 6 karakter.' };
+    return { session: null, error: 'Masukkan email valid dan kata sandi minimal 6 karakter.' };
   }
 
-  if (isSupabaseConfigured && supabase) {
-    const { data, error } = await supabase.auth.signUp({
-      email: cleanEmail,
-      password,
-      options: {
-        data: { username: cleanName },
-        emailRedirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
-      },
-    });
-    if (error) {
-      return { session: null, error: error.message };
-    }
-    if (!data.session) {
-      return {
-        session: null,
-        message: 'Akun dibuat! Cek email untuk konfirmasi lalu login.',
-      };
-    }
-    const session = await getCurrentSession();
-    return { session, message: 'Akun berhasil dibuat & login!' };
+  if (!isSupabaseConfigured || !supabase) {
+    return { session: null, error: 'Layanan pendaftaran sedang tidak tersedia.' };
   }
 
-  const localSession: UserSession = {
-    id: `local-${cleanEmail}`,
+  const { data, error } = await supabase.auth.signUp({
     email: cleanEmail,
-    username: cleanName,
-    role: demoAsAdmin ? 'admin' : 'player',
-    mode: 'local',
-  };
-  try {
-    localStorage.setItem(LOCAL_SESSION_KEY, JSON.stringify(localSession));
-  } catch {
-    // ignore
+    password,
+    options: {
+      data: { username: cleanName },
+      emailRedirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
+    },
+  });
+  if (error) {
+    return { session: null, error: error.message };
   }
-  return { session: localSession, message: 'Akun lokal aktif!' };
+  if (!data.session) {
+    return {
+      session: null,
+      message: 'Akun dibuat! Buka email kamu untuk konfirmasi lalu masuk kembali.',
+    };
+  }
+  const session = await getCurrentSession();
+  return { session, message: 'Akun berhasil dibuat!' };
 }
 
 export async function signOutSession(): Promise<void> {
   if (isSupabaseConfigured && supabase) {
     await supabase.auth.signOut();
-  }
-  try {
-    localStorage.removeItem(LOCAL_SESSION_KEY);
-  } catch {
-    // ignore
   }
 }
 
@@ -183,7 +143,7 @@ export async function saveCloudSave(
   state: GameStateData
 ): Promise<{ ok: boolean; error?: string }> {
   if (!isSupabaseConfigured || !supabase) {
-    return { ok: true };
+    return { ok: false, error: 'Cloud save tidak aktif.' };
   }
   const { error } = await supabase.from('player_saves').upsert(
     {
@@ -254,17 +214,7 @@ export function subscribeGlobalEventConfig(
   onUpdate: (cfg: GlobalEventConfig) => void
 ): () => void {
   if (!isSupabaseConfigured || !supabase) {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === LOCAL_EVENT_KEY && e.newValue) {
-        try {
-          onUpdate({ ...DEFAULT_GLOBAL_EVENT, ...(JSON.parse(e.newValue) as Partial<GlobalEventConfig>) });
-        } catch {
-          // ignore
-        }
-      }
-    };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+    return () => {};
   }
 
   const channel = supabase
