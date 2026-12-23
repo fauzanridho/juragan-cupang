@@ -47,11 +47,15 @@ export async function getCurrentSession(): Promise<UserSession | null> {
   const user = data.session?.user;
   if (!user) return null;
 
-  const { data: profile } = await supabase
+  const { data: profile, error: profileError } = await supabase
     .from('profiles')
     .select('username, role')
     .eq('id', user.id)
     .maybeSingle();
+
+  if (profileError) {
+    console.error('[JuraganCupang] Gagal membaca profiles:', profileError);
+  }
 
   return {
     id: user.id,

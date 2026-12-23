@@ -108,7 +108,7 @@ export const FishShopModal: React.FC<ModalProps> = ({ onClose }) => {
             <span className="chip" title="Waktu restok otomatis">
               <Clock size={11} /> {restockTimer}
             </span>
-            <button className="btn compact" title="Acak Ulang Stok" onClick={rerollShop}>
+            <button className="btn compact" title="Reroll Stok" onClick={rerollShop}>
               <RefreshCw size={13} /> <CoinPrice value={rerollCost} />
             </button>
             <button className="btn-ico" aria-label="Tutup" onClick={onClose}><X size={15} /></button>
@@ -120,12 +120,12 @@ export const FishShopModal: React.FC<ModalProps> = ({ onClose }) => {
           <div className="pity-header">
             <span>
               <Sparkles size={13} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-              <b>Jaminan Pity Telur:</b> {eggPityCounter}/{EGG_PITY_THRESHOLD}
+              <b>Pity Counter:</b> {eggPityCounter}/{EGG_PITY_THRESHOLD}
             </span>
             <span className="mini-muted">
               {eggPityCounter === EGG_PITY_THRESHOLD - 1
-                ? 'Telur berikutnya PASTI Epik/Mitos + Mutasi!'
-                : `Sisa ${EGG_PITY_THRESHOLD - eggPityCounter} telur menuju jaminan Epik+ & Mutasi`}
+                ? 'Telur berikutnya PASTI Epic/Mythic + Mutasi!'
+                : `Sisa ${EGG_PITY_THRESHOLD - eggPityCounter} telur menuju jaminan Epic+ & Mutasi`}
             </span>
           </div>
           <div className="mini-bar" style={{ height: 7 }}>
@@ -217,7 +217,7 @@ export const FishShopModal: React.FC<ModalProps> = ({ onClose }) => {
                     {item.kind === 'egg'
                       ? isNusantara
                         ? 'Dumbo & Avatar+ • Mutasi+'
-                        : '30d • Common–Mythic'
+                        : '30s • Common–Mythic'
                       : `${RARITY_LABELS[rarity]} • ${TAIL_LABELS[item.fishPreview!.tail]}`}
                   </div>
                 </div>
@@ -541,7 +541,7 @@ export const EquipShopModal: React.FC<ModalProps> = ({ onClose }) => {
               {nextShopDef ? (
                 <div className="shop-upgrade-box">
                   <div style={{ fontSize: '0.8rem', fontWeight: 700 }}>
-                    Naik ke {nextShopDef.name} (+{Math.round((nextShopDef.incomeBonusMult - 1) * 100)}% Koin/dtk permanen)
+                    Naik ke {nextShopDef.name} (+{Math.round((nextShopDef.incomeBonusMult - 1) * 100)}% Koin/s permanen)
                   </div>
                   <div className="mini-muted">
                     Syarat: Minimal {nextShopDef.minSlots} slot toples terbuka (sekarang {unlockedSlots}).

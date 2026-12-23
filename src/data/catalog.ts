@@ -5,7 +5,7 @@ export const MAX_BREED_COUNT = 3;
 export const BUBBLE_CAP_SECONDS = 1800; // Maks 30 menit produksi pasif per toples
 export const SHOP_RESTOCK_MS = 5 * 60 * 1000; // 5 menit
 export const EQUIP_RESTOCK_MS = 10 * 60 * 1000; // 10 menit restok toko alat
-export const EGG_PITY_THRESHOLD = 10; // Pity: beli 10 telur pasti Epik+ & Mutasi
+export const EGG_PITY_THRESHOLD = 10; // Pity: beli 10 telur pasti Epic+ & Mutasi
 export const EGG_HATCH_MS = 30 * 1000; // 30 detik
 export const KETAPANG_DURATION_MS = 5 * 60 * 1000; // 5 menit
 export const FLARE_DURATION_MS = 2 * 60 * 1000; // 2 menit
@@ -17,11 +17,11 @@ export const PRICE_BAND_MAX = 2.5;
 export const RARITY_ORDER: Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'mythic'];
 
 export const RARITY_LABELS: Record<Rarity, string> = {
-  common: 'Biasa',
-  uncommon: 'Bagus',
-  rare: 'Langka',
-  epic: 'Epik',
-  mythic: 'Mitos',
+  common: 'Common',
+  uncommon: 'Uncommon',
+  rare: 'Rare',
+  epic: 'Epic',
+  mythic: 'Mythic',
 };
 
 export const RARITY_COLORS: Record<Rarity, string> = {
@@ -93,9 +93,9 @@ export const MUTATION_MULT: Record<MutationType, number> = {
 
 export const MUTATION_LABELS: Record<MutationType, string> = {
   normal: 'Normal',
-  iridescent: 'Kilau Logam',
+  iridescent: 'Iridescent',
   albino: 'Platinum',
-  biolum: 'Glow Biolum',
+  biolum: 'Biolum',
 };
 
 export const TAIL_LABELS: Record<TailType, string> = {
@@ -186,7 +186,7 @@ export const WEATHER_CATALOG: Record<
     color: '#5b21b6',
   },
   golden_hour: {
-    label: 'Panen Raya',
+    label: 'Golden Hour',
     shortEffect: '1.5x Koin',
     incomeMult: 1.5,
     waterDecayMult: 1.0,
@@ -233,7 +233,7 @@ export const DECOR_CATALOG: Record<
   rasamala: {
     label: 'Kayu Rasamala',
     cost: 550,
-    shortEffect: '+12% Koin/dtk',
+    shortEffect: '+12% Koin/s',
     waterDecayMult: 1.0,
     incomeMult: 1.12,
     capMult: 1.0,
@@ -276,7 +276,7 @@ export const STREAK_REWARDS: StreakRewardDef[] = [
   { day: 4, label: '500 Koin + 3 Jentik', coins: 500, pearls: 0, item: 'jentik', itemQty: 3 },
   { day: 5, label: '5 Mutiara + 1 Filter', coins: 0, pearls: 5, item: 'filter', itemQty: 1 },
   { day: 6, label: '900 Koin + 1 Lampu LED', coins: 900, pearls: 0, item: 'ledLight', itemQty: 1 },
-  { day: 7, label: '8 Mutiara + Telur Epik!', coins: 0, pearls: 8, item: 'epic_egg', itemQty: 1 },
+  { day: 7, label: '8 Mutiara + Telur Epic!', coins: 0, pearls: 8, item: 'epic_egg', itemQty: 1 },
 ];
 
 export interface ContestThemeDef {
@@ -359,7 +359,7 @@ export const SHOP_LEVELS: Record<
   2: {
     level: 2,
     name: 'Kios Pasar Ikan',
-    desc: 'Kios ramai di pasar hias. Bonus +12% Koin/dtk permanen!',
+    desc: 'Kios ramai di pasar hias. Bonus +12% Koin/s permanen!',
     incomeBonusMult: 1.12,
     costCoins: 1500,
     costPearls: 0,
@@ -368,7 +368,7 @@ export const SHOP_LEVELS: Record<
   3: {
     level: 3,
     name: 'Galeri Cupang Eksklusif',
-    desc: 'Galeri premium para sultan. Bonus +25% Koin/dtk permanen!',
+    desc: 'Galeri premium para sultan. Bonus +25% Koin/s permanen!',
     incomeBonusMult: 1.25,
     costCoins: 5000,
     costPearls: 10,
@@ -413,7 +413,7 @@ export const ACHIEVEMENTS_CATALOG: AchievementDef[] = [
     id: 'codex_5',
     title: 'Kolektor 5 Varian',
     badgeTitle: 'Kolektor Kaki Lima',
-    desc: 'Temukan 5 varian cupang unik di Ensiklopedia.',
+    desc: 'Temukan 5 varian cupang unik di Codex.',
     rewardPearls: 3,
     rewardCoins: 300,
   },
@@ -421,7 +421,7 @@ export const ACHIEVEMENTS_CATALOG: AchievementDef[] = [
     id: 'codex_12',
     title: 'Kurator 12 Varian',
     badgeTitle: 'Kurator Cupang',
-    desc: 'Temukan 12 varian cupang unik di Ensiklopedia.',
+    desc: 'Temukan 12 varian cupang unik di Codex.',
     rewardPearls: 6,
     rewardCoins: 800,
   },
@@ -435,9 +435,9 @@ export const ACHIEVEMENTS_CATALOG: AchievementDef[] = [
   },
   {
     id: 'mutation_rare',
-    title: 'Pemburu Mutasi Langka',
+    title: 'Pemburu Mutasi Rare',
     badgeTitle: 'Pemburu Mutasi',
-    desc: 'Miliki cupang bermutasi Platinum (Albino) atau Glow Biolum.',
+    desc: 'Miliki cupang bermutasi Platinum atau Biolum.',
     rewardPearls: 5,
     rewardCoins: 500,
   },

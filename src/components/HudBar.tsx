@@ -122,7 +122,7 @@ export const HudBar: React.FC<HudBarProps> = ({ onOpenModal }) => {
           <div className="mobile-mute" style={{ gap: 5 }}>
             <button
               className="btn-ico sm mission-btn"
-              title="Misi & Absen Harian"
+              title="Misi, Daily Login & Achievement"
               aria-label="Misi"
               onClick={() => onOpenModal('missions')}
             >
@@ -131,7 +131,7 @@ export const HudBar: React.FC<HudBarProps> = ({ onOpenModal }) => {
             </button>
             <button
               className="btn-ico sm"
-              title="Arena Kontes & Ensiklopedia"
+              title="Arena Kontes, Leaderboard & Codex"
               aria-label="Arena"
               onClick={() => onOpenModal('arena')}
             >
@@ -174,7 +174,7 @@ export const HudBar: React.FC<HudBarProps> = ({ onOpenModal }) => {
             <Sparkles size={14} /> {formatCompactId(pearls)}
           </span>
           <span className="pill rate" title={`+${totalRate.toFixed(1)} Koin per detik`}>
-            +{formatRateId(totalRate)}/d{eventMult > 1 ? ` (${eventMult}×)` : ''}
+            +{formatRateId(totalRate)}/s{eventMult > 1 ? ` (${eventMult}×)` : ''}
           </span>
           <span
             className="pill weather-pill"
@@ -211,7 +211,7 @@ export const HudBar: React.FC<HudBarProps> = ({ onOpenModal }) => {
           </button>
           <button
             className="btn compact mission-btn"
-            title="Pesanan Harian & Absen 7 Hari"
+            title="Daily Order, Daily Login & Achievement"
             onClick={() => onOpenModal('missions')}
           >
             <ScrollText size={14} /> Misi
@@ -219,7 +219,7 @@ export const HudBar: React.FC<HudBarProps> = ({ onOpenModal }) => {
           </button>
           <button
             className="btn compact"
-            title="Kontes Mingguan, Leaderboard & Ensiklopedia"
+            title="Kontes Mingguan, Leaderboard & Codex"
             onClick={() => onOpenModal('arena')}
           >
             <Trophy size={14} color="#b45309" /> Arena

@@ -69,7 +69,7 @@ export const MissionsModal: React.FC<MissionsModalProps> = ({ onClose }) => {
       <div className="modal" style={{ maxWidth: 590 }} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <h2>
-            <ScrollText size={19} color="#b45309" /> Misi, Absen & Prestasi
+            <ScrollText size={19} color="#b45309" /> Misi, Daily Login & Achievement
           </h2>
           <button className="btn-ico" aria-label="Tutup" onClick={onClose}>
             <X size={15} />
@@ -81,19 +81,19 @@ export const MissionsModal: React.FC<MissionsModalProps> = ({ onClose }) => {
             className={`tab-btn ${tab === 'orders' ? 'active' : ''}`}
             onClick={() => setTab('orders')}
           >
-            <ScrollText size={13} /> Pesanan {claimableOrders > 0 ? `(${claimableOrders})` : ''}
+            <ScrollText size={13} /> Daily Order {claimableOrders > 0 ? `(${claimableOrders})` : ''}
           </button>
           <button
             className={`tab-btn ${tab === 'streak' ? 'active' : ''}`}
             onClick={() => setTab('streak')}
           >
-            <CalendarCheck size={13} /> Absen 7 Hari {!checkedInToday ? '• Baru' : ''}
+            <CalendarCheck size={13} /> Daily Login {!checkedInToday ? '• Baru' : ''}
           </button>
           <button
             className={`tab-btn ${tab === 'achievements' ? 'active' : ''}`}
             onClick={() => setTab('achievements')}
           >
-            <Award size={13} /> Prestasi & Gelar {claimableAch > 0 ? `(${claimableAch})` : ''}
+            <Award size={13} /> Achievement & Title {claimableAch > 0 ? `(${claimableAch})` : ''}
           </button>
         </div>
 
@@ -158,7 +158,7 @@ export const MissionsModal: React.FC<MissionsModalProps> = ({ onClose }) => {
         {tab === 'streak' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div className="mini-muted">
-              Absen setiap hari untuk membuka hadiah bertahap hingga <b>Telur Epik + 8 Mutiara</b> di Hari ke-7!
+              Login setiap hari untuk membuka hadiah bertahap hingga <b>Telur Epic + 8 Mutiara</b> di Hari ke-7!
             </div>
 
             <div className="streak-grid">
@@ -191,7 +191,7 @@ export const MissionsModal: React.FC<MissionsModalProps> = ({ onClose }) => {
               onClick={claimDailyStreak}
             >
               {checkedInToday
-                ? `Absen Hari ke-${loginStreak} Sudah Diklaim`
+                ? `Daily Login Hari ke-${loginStreak} Sudah Diklaim`
                 : `Klaim Hadiah Hari ke-${currentCycleDay}`}
             </button>
           </div>
@@ -201,7 +201,7 @@ export const MissionsModal: React.FC<MissionsModalProps> = ({ onClose }) => {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
             <div className="admin-row" style={{ justifyContent: 'space-between' }}>
               <div className="mini-muted">
-                Gelar aktif:{' '}
+                Title aktif:{' '}
                 {equippedTitle ? (
                   <span className="title-badge">{equippedTitle}</span>
                 ) : (
@@ -210,7 +210,7 @@ export const MissionsModal: React.FC<MissionsModalProps> = ({ onClose }) => {
               </div>
               {equippedTitle && (
                 <button className="btn compact" onClick={() => equipTitle(null)}>
-                  Lepas Gelar
+                  Lepas Title
                 </button>
               )}
             </div>
@@ -261,7 +261,7 @@ export const MissionsModal: React.FC<MissionsModalProps> = ({ onClose }) => {
                             <Check size={12} /> Terpasang
                           </>
                         ) : (
-                          'Pasang Gelar'
+                          'Pasang Title'
                         )}
                       </button>
                     ) : (
@@ -270,7 +270,7 @@ export const MissionsModal: React.FC<MissionsModalProps> = ({ onClose }) => {
                         disabled={!prog.unlocked}
                         onClick={() => claimAchievement(ach.id)}
                       >
-                        {prog.unlocked ? 'Klaim & Buka Gelar' : 'Terkunci'}
+                        {prog.unlocked ? 'Klaim & Buka Title' : 'Terkunci'}
                       </button>
                     )}
                   </div>

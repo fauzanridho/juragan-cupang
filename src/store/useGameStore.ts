@@ -292,7 +292,7 @@ function computeContestScore(jar: Jar, fish: Fish, now: number): {
     decorBonus;
 
   const tier: ContestSubmission['tier'] =
-    score >= 180 ? 'Juara Umum' : score >= 135 ? 'Emas' : score >= 95 ? 'Perak' : 'Perunggu';
+    score >= 180 ? 'Grand Champion' : score >= 135 ? 'Gold' : score >= 95 ? 'Silver' : 'Bronze';
 
   return { score, tier };
 }
@@ -1354,7 +1354,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
           : j
       ),
     });
-    get().showToast('Daun Ketapang dipasang! Koin/dtk 1.5x selama 5 menit.', 'success');
+    get().showToast('Daun Ketapang dipasang! Koin/s 1.5x selama 5 menit.', 'success');
     persist(get());
     return true;
   },
@@ -1382,7 +1382,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
         j.id === jarId ? { ...j, flareUntil: now + FLARE_DURATION_MS } : j
       ),
     });
-    get().showToast('Flaring aktif! Koin/dtk 1.5x selama 2 menit.', 'success');
+    get().showToast('Flaring aktif! Koin/s 1.5x selama 2 menit.', 'success');
     persist(get());
     return true;
   },
@@ -1736,7 +1736,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       });
       get().showToast(
         triggeredPity
-          ? `PITY AKTIF! Telur Epik/Mitos + Mutasi masuk Toples #${emptyJar.slotIndex + 1}!`
+          ? `PITY AKTIF! Telur Epic/Mythic + Mutasi masuk Toples #${emptyJar.slotIndex + 1}!`
           : item.kind === 'egg'
             ? `${item.label} masuk Toples #${emptyJar.slotIndex + 1}! Menetas dalam 30 detik.`
             : `${newFish.name} masuk ke Toples #${emptyJar.slotIndex + 1}!`,
@@ -1753,7 +1753,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       });
       get().showToast(
         triggeredPity
-          ? 'PITY AKTIF! Telur Epik/Mitos + Mutasi disimpan ke Tas!'
+          ? 'PITY AKTIF! Telur Epic/Mythic + Mutasi disimpan ke Tas!'
           : item.kind === 'egg'
             ? 'Toples penuh — Telur disimpan ke Tas (baru menetas saat ditaruh di toples).'
             : `Toples penuh — ${newFish.name} disimpan ke Tas!`,
@@ -1983,7 +1983,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const state = get();
     const today = getTodayDateKey();
     if (state.lastCheckInDate === today) {
-      get().showToast('Absen hari ini sudah diklaim!', 'info');
+      get().showToast('Daily Login hari ini sudah diklaim!', 'info');
       return false;
     }
     const nextDay = ((state.loginStreak ?? 0) % 7) + 1;
@@ -2025,7 +2025,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       loginStreak: nextDay,
       lastCheckInDate: today,
     });
-    get().showToast(`Absen Hari ke-${nextDay} diklaim: ${reward.label}!`, 'success');
+    get().showToast(`Daily Login Hari ke-${nextDay} diklaim: ${reward.label}!`, 'success');
     persist(get());
     return true;
   },
@@ -2219,11 +2219,11 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const { score, tier } = computeContestScore(jar, jar.fish, now);
     const isFirstThisWeek = state.contestSubmission?.weekKey !== weekKey;
     const rewardPearls = isFirstThisWeek
-      ? tier === 'Juara Umum'
+      ? tier === 'Grand Champion'
         ? 10
-        : tier === 'Emas'
+        : tier === 'Gold'
         ? 6
-        : tier === 'Perak'
+        : tier === 'Silver'
         ? 4
         : 2
       : 0;
@@ -2344,7 +2344,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       shopLevel: nextLvl,
     });
     get().showToast(
-      `Selamat! Toko naik kelas jadi ${def.name} (+${Math.round((def.incomeBonusMult - 1) * 100)}% Koin/dtk permanen)!`,
+      `Selamat! Toko naik kelas jadi ${def.name} (+${Math.round((def.incomeBonusMult - 1) * 100)}% Koin/s permanen)!`,
       'success'
     );
     persist(get());
@@ -2396,7 +2396,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       equippedTitle: state.equippedTitle ?? def.badgeTitle,
     });
     get().showToast(
-      `Prestasi '${def.title}' diklaim! +${def.rewardCoins} Koin, +${def.rewardPearls} Mutiara & Gelar '${def.badgeTitle}'!`,
+      `Achievement '${def.title}' diklaim! +${def.rewardCoins} Koin, +${def.rewardPearls} Mutiara & Title '${def.badgeTitle}'!`,
       'success'
     );
     persist(get());
@@ -2406,7 +2406,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   equipTitle: (title) => {
     playBubblePop();
     set({ equippedTitle: title });
-    get().showToast(title ? `Gelar '${title}' dipasang!` : 'Gelar dilepas.', 'info');
+    get().showToast(title ? `Title '${title}' dipasang!` : 'Title dilepas.', 'info');
     persist(get());
   },
 
@@ -2553,7 +2553,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
           costCoins: 1800,
         },
       });
-      get().showToast(`${colName} (Penjual Telur Epik) datang berkunjung!`, 'success');
+      get().showToast(`${colName} (Penjual Telur Epic) datang berkunjung!`, 'success');
       return;
     }
 
@@ -2589,7 +2589,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       lastCheckInDate: '',
       visitedTodayIds: [],
     });
-    get().showToast('Misi harian, absen hari ini & batas kunjungan direset!', 'success');
+    get().showToast('Daily Order, Daily Login & batas kunjungan direset!', 'success');
     persist(get());
   },
 

@@ -445,7 +445,7 @@ export function App() {
                   ? `${Math.ceil((fish.hatchesAt - now) / 1000)}d`
                   : 'Telur'
                 : fish
-                ? `+${formatRateId(rate)}/d`
+                ? `+${formatRateId(rate)}/s`
                 : '-'}
             </span>
           </div>

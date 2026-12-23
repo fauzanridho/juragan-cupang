@@ -176,7 +176,7 @@ export const JarDrawer: React.FC<JarDrawerProps> = ({ onOpenFishShop }) => {
                   {RARITY_LABELS[fish.rarity]}
                 </span>
               )}
-              {fish && !isEgg && <span className="drawer-rate">+{formatRateId(rate)}/d</span>}
+              {fish && !isEgg && <span className="drawer-rate">+{formatRateId(rate)}/s</span>}
             </div>
             {fish ? (
               isEgg ? (

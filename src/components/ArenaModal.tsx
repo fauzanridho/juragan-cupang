@@ -104,7 +104,7 @@ export const ArenaModal: React.FC<ArenaModalProps> = ({ onClose }) => {
       <div className="modal" style={{ maxWidth: 680 }} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <h2>
-            <Trophy size={19} color="#b45309" /> Arena & Ensiklopedia
+            <Trophy size={19} color="#b45309" /> Arena & Codex
           </h2>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <span className="chip amber">
@@ -133,7 +133,7 @@ export const ArenaModal: React.FC<ArenaModalProps> = ({ onClose }) => {
             className={`tab-btn ${tab === 'codex' ? 'active' : ''}`}
             onClick={() => setTab('codex')}
           >
-            <BookOpen size={13} /> Ensiklopedia & Tema ({collectionLog.length})
+            <BookOpen size={13} /> Codex & Tema ({collectionLog.length})
           </button>
         </div>
 
@@ -197,7 +197,7 @@ export const ArenaModal: React.FC<ArenaModalProps> = ({ onClose }) => {
             <div className="admin-card">
               <div className="admin-row" style={{ justifyContent: 'space-between' }}>
                 <span style={{ fontWeight: 800, fontSize: '0.82rem' }}>
-                  Klasemen Kontes Minggu Ini
+                  Leaderboard Kontes Minggu Ini
                 </span>
                 <button className="btn compact" disabled={loading} onClick={loadContest}>
                   <RefreshCw size={12} /> Segarkan

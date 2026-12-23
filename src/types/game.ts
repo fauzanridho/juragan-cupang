@@ -179,7 +179,7 @@ export interface ContestSubmission {
   pattern: PatternType;
   mutation: MutationType;
   score: number;
-  tier: 'Perunggu' | 'Perak' | 'Emas' | 'Juara Umum';
+  tier: 'Bronze' | 'Silver' | 'Gold' | 'Grand Champion';
 }
 
 export interface ContestEntryRow {

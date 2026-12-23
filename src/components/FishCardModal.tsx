@@ -189,7 +189,7 @@ export const FishCardModal: React.FC<FishCardModalProps> = ({
       ctx.fillStyle = '#6b4f3a';
       ctx.font = '700 16px system-ui, sans-serif';
       ctx.fillText(
-        `${STAGE_LABELS[fish.stage]} • Generasi G${fish.generation} • +${incomePerSec.toFixed(1)} Koin/dtk`,
+        `${STAGE_LABELS[fish.stage]} • Gen ${fish.generation} • +${incomePerSec.toFixed(1)} Koin/s`,
         W / 2,
         532
       );

@@ -911,9 +911,9 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
                       Koin: <b>{formatCompactId(coins)}</b>
                     </span>
                     <div className="adm-pill-row">
-                      <button type="button" className="btn compact amber" onClick={() => quickAdjustCoins(10_000)}>+10 rb</button>
-                      <button type="button" className="btn compact amber" onClick={() => quickAdjustCoins(100_000)}>+100 rb</button>
-                      <button type="button" className="btn compact amber" onClick={() => quickAdjustCoins(1_000_000)}>+1 jt</button>
+                      <button type="button" className="btn compact amber" onClick={() => quickAdjustCoins(10_000)}>+10K</button>
+                      <button type="button" className="btn compact amber" onClick={() => quickAdjustCoins(100_000)}>+100K</button>
+                      <button type="button" className="btn compact amber" onClick={() => quickAdjustCoins(1_000_000)}>+1M</button>
                     </div>
                   </div>
                   <div className="adm-quick-row">
@@ -989,7 +989,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
                     </select>
                   </label>
                   <label className="adm-field">
-                    <span className="adm-label">Pity Telur (0–{EGG_PITY_THRESHOLD - 1})</span>
+                    <span className="adm-label">Pity Counter (0–{EGG_PITY_THRESHOLD - 1})</span>
                     <input
                       className="number-input"
                       type="number"
@@ -1024,7 +1024,7 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
                     />
                   </label>
                   <label className="adm-field">
-                    <span className="adm-label">Absen Streak (0–7)</span>
+                    <span className="adm-label">Login Streak (0–7)</span>
                     <input
                       className="number-input"
                       type="number"

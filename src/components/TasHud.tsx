@@ -306,7 +306,7 @@ export const TasHud: React.FC<TasHudProps> = ({
                   onDragStart={(e) => startDrag(e, { type: 'rasamala' })}
                   onDragEnd={endDrag}
                   onClick={() => toggleTool({ type: 'rasamala' })}
-                  title="Kayu Rasamala (+12% Koin/dtk) — pasang di toples"
+                  title="Kayu Rasamala (+12% Koin/s) — pasang di toples"
                 >
                   <span className="hotbar-ico amber">
                     <TreePine size={18} color="#7c4a21" />
