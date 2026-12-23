@@ -143,6 +143,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
 
   const [players, setPlayers] = useState<AdminPlayerRow[]>([]);
   const [totalPlayers, setTotalPlayers] = useState<number | null>(null);
+  const [playersError, setPlayersError] = useState<string | null>(null);
+  const [playersPartial, setPlayersPartial] = useState(false);
   const [loadingPlayers, setLoadingPlayers] = useState(false);
 
   useEffect(() => {
@@ -161,6 +163,8 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
     const res = await fetchAdminPlayers();
     setPlayers(res.players);
     setTotalPlayers(res.totalCount);
+    setPlayersError(res.error ?? null);
+    setPlayersPartial(Boolean(res.partialSchema));
     setLoadingPlayers(false);
   }, []);
 
@@ -1120,9 +1124,17 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
                 </button>
               </div>
 
+              {playersPartial && (
+                <div className="mini-muted" style={{ background: '#fef3c7', padding: '6px 9px', borderRadius: 8, border: '1.5px solid var(--amber-lo)' }}>
+                  Statistik detail (Koin, Lv Toko, Piala) belum muncul karena migrasi SQL Beta 1.1 &amp; 1.2 belum dijalankan di Supabase.
+                </div>
+              )}
+
               {players.length === 0 ? (
                 <div className="adm-empty">
-                  Belum ada data pemain terbaca. Pastikan migrasi SQL terbaru sudah dijalankan.
+                  {playersError
+                    ? `Gagal memuat pemain: ${playersError}`
+                    : 'Belum ada data pemain terbaca.'}
                 </div>
               ) : (
                 <div className="adm-list">
@@ -1139,10 +1151,12 @@ export const AdminModal: React.FC<AdminModalProps> = ({ onClose }) => {
                               {p.role === 'admin' ? 'Admin' : 'Pemain'}
                             </span>
                           </div>
-                          <div className="adm-list-sub">
-                            <b>{formatCompactId(p.coins ?? 0)} Koin</b> • Lv.{p.shop_level ?? 1} •{' '}
-                            {p.collection_count ?? 1} Koleksi • {p.trophies ?? 0} Piala
-                          </div>
+                          {!playersPartial && (
+                            <div className="adm-list-sub">
+                              <b>{formatCompactId(p.coins ?? 0)} Koin</b> • Lv.{p.shop_level ?? 1} •{' '}
+                              {p.collection_count ?? 1} Koleksi • {p.trophies ?? 0} Piala
+                            </div>
+                          )}
                         </div>
                       </div>
                       <span className="mini-muted">{formatDateShort(p.updated_at)}</span>

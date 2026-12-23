@@ -277,22 +277,46 @@ export interface AdminPlayerRow {
 export async function fetchAdminPlayers(): Promise<{
   players: AdminPlayerRow[];
   totalCount: number;
+  error?: string;
+  partialSchema?: boolean;
 }> {
   if (!isSupabaseConfigured || !supabase) {
-    return { players: [], totalCount: 0 };
+    return { players: [], totalCount: 0, error: 'Supabase belum terkonfigurasi.' };
   }
-  const { data, count, error } = await supabase
+
+  // 1. Coba query lengkap Beta 1.2
+  const full = await supabase
     .from('profiles')
     .select('id, username, role, coins, shop_level, trophies, collection_count, updated_at', { count: 'exact' })
     .order('updated_at', { ascending: false })
     .limit(15);
 
-  if (error || !data) {
-    return { players: [], totalCount: 0 };
+  if (!full.error && full.data) {
+    return {
+      players: full.data as AdminPlayerRow[],
+      totalCount: full.count ?? full.data.length,
+    };
   }
+
+  // 2. Fallback ke kolom dasar (jika migrasi Beta 1.1/1.2 belum dijalankan di Supabase)
+  const basic = await supabase
+    .from('profiles')
+    .select('id, username, role, updated_at', { count: 'exact' })
+    .order('updated_at', { ascending: false })
+    .limit(15);
+
+  if (!basic.error && basic.data) {
+    return {
+      players: basic.data as AdminPlayerRow[],
+      totalCount: basic.count ?? basic.data.length,
+      partialSchema: true,
+    };
+  }
+
   return {
-    players: data as AdminPlayerRow[],
-    totalCount: count ?? data.length,
+    players: [],
+    totalCount: 0,
+    error: basic.error?.message || full.error?.message || 'Gagal membaca tabel profiles.',
   };
 }
 
@@ -301,14 +325,23 @@ export async function fetchLeaderboard(
   sortBy: 'coins' | 'collection_count' | 'trophies' = 'coins'
 ): Promise<LeaderboardEntry[]> {
   if (!isSupabaseConfigured || !supabase) return [];
-  const { data, error } = await supabase
+  const full = await supabase
     .from('profiles')
     .select('id, username, title, shop_level, likes_count, coins, pearls, unlocked_slots, collection_count, trophies')
     .order(sortBy, { ascending: false })
     .limit(15);
 
-  if (error || !data) return [];
-  return data as LeaderboardEntry[];
+  if (!full.error && full.data) return full.data as LeaderboardEntry[];
+
+  // Fallback jika kolom Beta 1.2 belum ada di DB
+  const b11 = await supabase
+    .from('profiles')
+    .select('id, username, coins, pearls, unlocked_slots, collection_count, trophies')
+    .order(sortBy, { ascending: false })
+    .limit(15);
+
+  if (!b11.error && b11.data) return b11.data as LeaderboardEntry[];
+  return [];
 }
 
 // === Beta 1.2: Kunjungan Rak Juragan Lain ===
