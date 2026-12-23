@@ -1938,7 +1938,8 @@ button:disabled {
 }
 
 /* === Tahap 3: Auth, Cloud Status, Event Banner & Admin Panel === */
-.btn-ico.admin-btn {
+.btn-ico.admin-btn,
+.btn.admin-btn {
   background: #ede9fe;
   color: #5b21b6;
   border-color: #5b21b6;

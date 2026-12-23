@@ -156,12 +156,12 @@ export const HudBar: React.FC<HudBarProps> = ({ onOpenModal }) => {
           </button>
           {session?.role === 'admin' && (
             <button
-              className="btn-ico sm admin-btn"
-              title="Admin Panel (Event & Cuaca)"
-              aria-label="Admin Panel"
+              className="btn compact admin-btn"
+              title="Panel Pengelola (Event & Cuaca)"
+              aria-label="Panel Pengelola"
               onClick={() => onOpenModal('admin')}
             >
-              <Shield size={15} />
+              <Shield size={14} /> Admin
             </button>
           )}
           <button
